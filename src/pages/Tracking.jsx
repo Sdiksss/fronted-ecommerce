@@ -1,291 +1,300 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import axios from 'axios';
+import {
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  MapPin,
+  Package,
+  Search,
+  ShieldCheck,
+  Truck
+} from 'lucide-react';
+import { baseUrl } from '../services/constants';
+import getConfigAuth from '../utils/getConfigAuth';
+import useAuthentication from '../hooks/useAuthentication';
 import './styles/Tracking.css';
 
-export default function SavarxpressTracking() {
-  const [confirmado, setConfirmado] = useState(null); // null, 'SI', 'NO', 'LOCAL'
-  const [pasoActual, setPasoActual] = useState(3); 
-  const [algoritmoEjecutado, setAlgoritmoEjecutado] = useState(false);
-  const [optimizando, setOptimizando] = useState(false);
-  const [idPaquete] = useState("TM-100PK-JU26-N110");
+const DELIVERY_STEPS = [
+  {
+    stage: 1,
+    title: 'Pedido registrado',
+    desc: 'Tu orden fue guardada en el sistema y el stock quedó reservado.',
+    icon: Package
+  },
+  {
+    stage: 2,
+    title: 'Pago verificado',
+    desc: 'El equipo confirmó tu pago (Yape, Plin, transferencia o tarjeta).',
+    icon: ShieldCheck
+  },
+  {
+    stage: 3,
+    title: 'Preparando envío',
+    desc: 'Estamos empacando y validando tus productos en almacén.',
+    icon: Clock
+  },
+  {
+    stage: 4,
+    title: 'En camino',
+    desc: 'Tu paquete salió a ruta hacia la dirección indicada.',
+    icon: Truck
+  },
+  {
+    stage: 5,
+    title: 'Entregado',
+    desc: 'Pedido entregado correctamente al destinatario.',
+    icon: CheckCircle2
+  }
+];
 
-  const infoPaquete = {
-    trackingID: "TM-100PK-JU26-N110",
-    plataformaOrigen: "TEMU - Comercio Electrónico",
-    fechaLlegadaAlmacen: "15/07/2026 - 06:45 AM",
-    operadorRecepcion: "Auditor: Ruben Laime (GCC-2026)",
-    pesoRegistrado: "1.45 Kg",
-    remitente: "Temu Logistics Hub International",
-    estadoFisico: "Verificado (Check-Sheet Óptimo)"
-  };
+export default function Tracking() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { isLoggedIn } = useAuthentication();
+  const logged = isLoggedIn();
 
-  const pasosLogistica = [
-    { id: 1, titulo: "Llegada de Lote Temu & Registro SQL", descripcion: "Lote ingresado en la base de datos PostgreSQL.", icono: "💾" },
-    { id: 2, titulo: "Validación de Datos del Cliente", descripcion: "Filtro automatizado de dirección aprobado.", icono: "🔍" },
-    { id: 3, titulo: "Ventana de Confirmación WhatsApp (Límite 20:00h)", descripcion: "Respuesta del usuario validada por Webhook.", icono: "💬" },
-    { id: 4, titulo: "Geocodificación y Matriz de Distancias", descripcion: "Conversión a coordenadas GPS de precisión.", icono: "📍" },
-    { id: 5, titulo: "Algoritmo de Ruteo Crítico (OR-Tools)", descripcion: algoritmoEjecutado ? "¡Ruta reducida respetando sentidos de calles!" : "Análisis de sentidos de tráfico (Grafo Dirigido).", icono: "🚚" },
-    { id: 6, titulo: "Entrega Finalizada / Cierre de Operación", descripcion: "Paquete en destino final con éxito.", icono: "📦" }
-  ];
+  const initialCode = searchParams.get('code') || '';
+  const [queryCode, setQueryCode] = useState(initialCode);
+  const [order, setOrder] = useState(null);
+  const [myOrders, setMyOrders] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleRespuestaCliente = (opcion) => {
-    setConfirmado(opcion);
-    if (opcion === 'SI') {
-      setPasoActual(4);
-    } else {
-      setPasoActual(6);
+  const fetchOrderByCode = async (code) => {
+    const clean = String(code || '').trim();
+    if (!clean) return;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await axios.get(
+        `${baseUrl}/tracking/${encodeURIComponent(clean)}`
+      );
+      setOrder(res.data);
+    } catch (err) {
+      setOrder(null);
+      setError(
+        err?.response?.data?.message ||
+          `No encontramos un pedido con el código "${clean}".`
+      );
+    } finally {
+      setLoading(false);
     }
   };
 
-  const ejecutarAlgoritmo = () => {
-    setOptimizando(true);
-    setTimeout(() => {
-      setOptimizando(false);
-      setAlgoritmoEjecutado(true);
-      setPasoActual(5);
-    }, 2000);
-  };
+  // Cargar pedidos reales del usuario autenticado
+  useEffect(() => {
+    if (!logged) return;
+    axios
+      .get(`${baseUrl}/purchaseItems`, getConfigAuth())
+      .then((res) => {
+        const rows = Array.isArray(res.data) ? res.data : [];
+        // Agrupar por orderCode
+        const seen = new Map();
+        for (const r of rows) {
+          const code = r.orderCode || `ORD-${String(r.id).padStart(6, '0')}`;
+          if (!seen.has(code)) {
+            seen.set(code, {
+              orderCode: code,
+              createdAt: r.createdAt,
+              deliveryStage: r.deliveryStage || 1,
+              paymentStatus: r.paymentStatus || 'pending_verification'
+            });
+          }
+        }
+        const list = Array.from(seen.values());
+        setMyOrders(list);
+        if (!initialCode && list.length > 0) {
+          setQueryCode(list[0].orderCode);
+          fetchOrderByCode(list[0].orderCode);
+        }
+      })
+      .catch(() => {
+        /* ignorar si expiró token */
+      });
+  }, [logged]);
 
-  const simularSiguientePaso = () => {
-    if (pasoActual < 6) {
-      setPasoActual(pasoActual + 1);
+  useEffect(() => {
+    if (initialCode) {
+      setQueryCode(initialCode);
+      fetchOrderByCode(initialCode);
     }
+  }, [initialCode]);
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    const clean = queryCode.trim();
+    if (!clean) return;
+    setSearchParams({ code: clean });
+    fetchOrderByCode(clean);
   };
 
-  const reiniciarFlujo = () => {
-    setConfirmado(null);
-    setAlgoritmoEjecutado(false);
-    setPasoActual(3);
+  const selectOrder = (code) => {
+    setQueryCode(code);
+    setSearchParams({ code });
+    fetchOrderByCode(code);
   };
 
-  // Definición de las flechas de sentido para la cuadrícula 8x8 (simulación visual)
-  const callesHorizontales = [
-    { id: 1, top: '10%', sentido: '→', clase: 'sentido-derecha' },
-    { id: 2, top: '22%', sentido: '←', clase: 'sentido-izquierda' },
-    { id: 3, top: '34%', sentido: '→', clase: 'sentido-derecha' },
-    { id: 4, top: '46%', sentido: '⇄', clase: 'sentido-doble' },
-    { id: 5, top: '58%', sentido: '←', clase: 'sentido-izquierda' },
-    { id: 6, top: '70%', sentido: '→', clase: 'sentido-derecha' },
-    { id: 7, top: '82%', sentido: '←', clase: 'sentido-izquierda' },
-    { id: 8, top: '94%', sentido: '⇄', clase: 'sentido-doble' },
-  ];
-
-  const callesVerticales = [
-    { id: 1, left: '10%', sentido: '↓', clase: 'sentido-abajo' },
-    { id: 2, left: '22%', sentido: '↑', clase: 'sentido-arriba' },
-    { id: 3, left: '34%', sentido: '↓', clase: 'sentido-abajo' },
-    { id: 4, left: '46%', sentido: '⇅', clase: 'sentido-v-doble' },
-    { id: 5, left: '58%', sentido: '↑', clase: 'sentido-arriba' },
-    { id: 6, left: '70%', sentido: '↓', clase: 'sentido-abajo' },
-    { id: 7, left: '82%', sentido: '↑', clase: 'sentido-arriba' },
-    { id: 8, left: '94%', sentido: '⇅', clase: 'sentido-v-doble' },
-  ];
+  const currentStage = Number(order?.deliveryStage) || 1;
+  const isPaid = order?.paymentStatus === 'paid' || order?.status === 'completed';
 
   return (
-    <div className="tracking-page-container">
-      {/* Header */}
-      <header className="tracking-header">
-        <div className="header-text">
-          <span className="subtitle-brand">Savarxpress Express Delivery</span>
-          <h1 className="title-page">Centro de Monitoreo y Rastreo Satelital</h1>
-          <p className="subtitle-desc font-12">Simulador de Grafo Dirigido ($8 \times 8$). Cálculo de trayectoria óptima respetando sentidos de vía únicos.</p>
-        </div>
-        {confirmado === 'SI' && (
-          <div className="control-buttons-wrapper">
-            {!algoritmoEjecutado && !optimizando && (
-              <button className="btn-algorithm-run" onClick={ejecutarAlgoritmo}>
-                Optimizar Ruta (OR-Tools) ⚡
-              </button>
-            )}
-            {algoritmoEjecutado && pasoActual < 6 && (
-              <button className="btn-simulate" onClick={simularSiguientePaso}>
-                Avanzar Entrega 🚚
-              </button>
-            )}
-            <button className="btn-reset-tracking" onClick={reiniciarFlujo}>↻</button>
+    <div className="tracking-wrap">
+      <header className="tracking-hero">
+        <span className="tracking-eyebrow">Seguimiento en tiempo real</span>
+        <h1>Rastrea tu pedido</h1>
+        <p>
+          Consulta el estado real de tu compra y verificación de pago sincronizado directamente
+          con el almacén y el panel de la tienda.
+        </p>
+
+        <form className="tracking-search" onSubmit={handleSearch}>
+          <div className="tracking-search__input">
+            <Search size={17} />
+            <input
+              type="text"
+              placeholder="Ej. ORD-000012 o ORD-20261230-4821"
+              value={queryCode}
+              onChange={(e) => setQueryCode(e.target.value)}
+            />
+          </div>
+          <button type="submit" disabled={loading}>
+            {loading ? 'Buscando...' : 'Rastrear'}
+          </button>
+        </form>
+
+        {logged && myOrders.length > 0 && (
+          <div className="tracking-chips">
+            <span>Tus pedidos recientes:</span>
+            <div className="tracking-chips__list">
+              {myOrders.slice(0, 6).map((o) => (
+                <button
+                  key={o.orderCode}
+                  type="button"
+                  className={`tracking-chip ${order?.orderCode === o.orderCode ? 'tracking-chip--active' : ''}`}
+                  onClick={() => selectOrder(o.orderCode)}
+                >
+                  {o.orderCode}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </header>
 
-      {/* Ficha de Ingreso */}
-      <section className="section-card package-manifest-card">
-        <div className="card-header-manifest">
-          <h2 className="manifest-title">📋 Ficha de Control e Ingreso de Paquete</h2>
-          <span className="manifest-id-badge">{infoPaquete.trackingID}</span>
-        </div>
-        <div className="manifest-data-grid">
-          <div className="manifest-item"><span>Origen:</span> <strong>{infoPaquete.plataformaOrigen}</strong></div>
-          <div className="manifest-item"><span>Ingreso Almacén:</span> <strong>{infoPaquete.fechaLlegadaAlmacen}</strong></div>
-          <div className="manifest-item"><span>Registrado Por:</span> <strong>{infoPaquete.operadorRecepcion}</strong></div>
-          <div className="manifest-item"><span>Peso:</span> <strong>{infoPaquete.pesoRegistrado}</strong></div>
-          <div className="manifest-item"><span>Remitente:</span> <strong>{infoPaquete.remitente}</strong></div>
-          <div className="manifest-item"><span>Calidad:</span> <strong className="text-green-accent">{infoPaquete.estadoFisico}</strong></div>
-        </div>
-      </section>
+      {error && <div className="tracking-error">{error}</div>}
 
-      {/* Ventana de Confirmación WhatsApp */}
-      {!confirmado && (
-        <section className="section-card alert-window-card">
-          <div className="alert-content-layout">
-            <div className="alert-icon-bell">🔔</div>
-            <div className="alert-text-wrapper">
-              <span className="alert-tag-red">CONFIRMACIÓN REQUERIDA ANTES DE LAS 8:00 P.M.</span>
-              <h2 className="alert-main-title">¿Desea programar su entrega para mañana?</h2>
-              <p className="alert-description-text">
-                El sistema estructurará la matriz de distribución respetando el diseño urbano de un solo sentido para evitar atascos y demoras críticas.
-              </p>
-              <div className="action-buttons-flex">
-                <button className="btn-action btn-confirm" onClick={() => handleRespuestaCliente('SI')}>SÍ, recibir mañana</button>
-                <button className="btn-action btn-reprogram" onClick={() => handleRespuestaCliente('NO')}>NO, reprogramar fecha</button>
-                <button className="btn-action btn-local" onClick={() => handleRespuestaCliente('LOCAL')}>Recoger en local</button>
+      {order ? (
+        <div className="tracking-content">
+          <section className="tracking-card">
+            <div className="tracking-card__head">
+              <div>
+                <span className="tracking-label">Código de orden</span>
+                <h2>{order.orderCode}</h2>
               </div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Panel Principal */}
-      {confirmado && (
-        <div className="tracking-main-layout">
-          
-          {/* SECCIÓN MAPA 8X8 */}
-          <section className="map-card-section">
-            <div className="card-header-map">
-              <h2 className="card-title-light">
-                {algoritmoEjecutado ? "🗺️ Grafo Dirigido 8x8: Ruta Óptima" : "🗺️ Grafo Dirigido 8x8: Trayectoria Convencional"}
-              </h2>
-              <div className={`badge-route-status ${algoritmoEjecutado ? 'bg-status-green' : 'bg-status-orange'}`}>
-                <span className="pulse-indicator"></span>
-                {algoritmoEjecutado ? "Ruta Corta" : "Ruta de Desvío"}
-              </div>
-            </div>
-
-            {/* Canvas de Mapa de Cuadrícula Real */}
-            <div className="map-view-canvas grid-8x8-canvas">
-              
-              {/* Render de Calles Horizontales */}
-              {callesHorizontales.map((calle) => (
-                <div key={`h-${calle.id}`} className="map-street-h" style={{ top: calle.top }}>
-                  <span className={`street-indicator ${calle.clase}`}>{calle.sentido} {calle.sentido} {calle.sentido}</span>
-                </div>
-              ))}
-
-              {/* Render de Calles Verticales */}
-              {callesVerticales.map((calle) => (
-                <div key={`v-${calle.id}`} className="map-street-v" style={{ left: calle.left }}>
-                  <span className={`street-indicator-v ${calle.clase}`}>{calle.sentido}<br/>{calle.sentido}<br/>{calle.sentido}</span>
-                </div>
-              ))}
-
-              {/* Animación del Algoritmo */}
-              {optimizando && (
-                <div className="map-overlay-message panel-blue">
-                  <div className="spinner-circle"></div>
-                  <h3>Optimizando Grafo...</h3>
-                  <p>Resolviendo restricciones de calles unidireccionales mediante A* Search.</p>
-                </div>
-              )}
-
-              {/* Render del Path de la ruta (Siempre respetando los sentidos de circulación) */}
-              {confirmado === 'SI' && !optimizando && (
-                <svg className="map-svg-overlay" viewBox="0 0 100 100" preserveAspectRatio="none">
-                  {algoritmoEjecutado ? (
-                    /* RUTA CORTA OPTIMIZADA: Sube por Calle vertical 2 (Hacia arriba) y va a la derecha por Calle horizontal 1 (Hacia la derecha) */
-                    <polyline 
-                      points="10,82 22,82 22,10 94,10 94,22 82,22" 
-                      fill="none" 
-                      stroke="#10b981" 
-                      strokeWidth="2.5" 
-                      strokeDasharray="4,2" 
-                      className="animated-route-stroke"
-                    />
-                  ) : (
-                    /* RUTA LARGA NO OPTIMIZADA: Desvíos masivos por dar vueltas a la manzana respetando los sentidos contrarios */
-                    <polyline 
-                      points="10,82 10,94 46,94 46,58 34,58 34,46 70,46 70,22 82,22" 
-                      fill="none" 
-                      stroke="#ef4444" 
-                      strokeWidth="2" 
-                      strokeDasharray="4,2" 
-                      className="animated-route-stroke"
-                    />
-                  )}
-                </svg>
-              )}
-
-              {/* Marcadores de origen y destino en intersecciones exactas del grid */}
-              <div className="marker label-almacen" style={{ left: '6%', top: '78%' }}>🏢 Almacén</div>
-              
-              {confirmado === 'SI' && !optimizando && (
-                <>
-                  <div className="marker label-destino" style={{ left: '78%', top: '18%' }}>📍 Domicilio</div>
-                  
-                  {/* Furgoneta en la cuadrícula */}
-                  <div className={`marker delivery-truck step-grid-pos-${pasoActual} ${algoritmoEjecutado ? 'truck-opt' : 'truck-long'}`}>
-                    {pasoActual === 6 ? "✅" : "🚚"}
-                  </div>
-                </>
-              )}
-
-              {confirmado === 'NO' && (
-                <div className="map-overlay-message panel-orange">
-                  <h3>🔄 Estado = Reprogramado</h3>
-                  <p>Paquete en espera. Se recalculará una nueva ventana de ruta con el operador.</p>
-                </div>
-              )}
-
-              {confirmado === 'LOCAL' && (
-                <div className="map-overlay-message panel-purple">
-                  <h3>🏢 Recojo en Oficina</h3>
-                  <p>Paquete listo en la ventanilla de Savarxpress. Código: {infoPaquete.trackingID}</p>
-                </div>
-              )}
-            </div>
-
-            {/* Footer Métricas */}
-            <div className="map-metrics-footer">
-              <div className="metric-box-sub"><span className="m-label">Grafo</span><span className="m-value font-mono">8x8 Manzanas</span></div>
-              <div className="metric-box-sub">
-                <span className="m-label">Distancia</span>
-                <span className={`m-value ${algoritmoEjecutado ? 'text-green-accent' : 'text-red-accent'}`}>
-                  {confirmado === 'SI' ? (pasoActual === 6 ? "0.0 km" : algoritmoEjecutado ? "4.2 km (Ruta Corta)" : "11.8 km (Desvíos)") : "--"}
+              <div className="tracking-status-group">
+                <span className={`tracking-pill ${isPaid ? 'tracking-pill--green' : 'tracking-pill--amber'}`}>
+                  {isPaid ? 'Pago verificado' : 'Pago pendiente de verificación'}
                 </span>
-              </div>
-              <div className="metric-box-sub">
-                <span className="m-label">Tiempo Estimado</span>
-                <span className="m-value">
-                  {confirmado === 'SI' ? (pasoActual === 6 ? "Completado" : algoritmoEjecutado ? "6 min" : "18 min") : "Pausado"}
+                <span className="tracking-pill tracking-pill--blue">
+                  Etapa {currentStage} de 5
                 </span>
               </div>
             </div>
-          </section>
 
-          {/* Timeline */}
-          <section className="timeline-card-section">
-            <div className="card-header-timeline">
-              <h2 className="card-title-light">📋 Estado del Flujo Logístico</h2>
+            <div className="tracking-meta-grid">
+              <div className="tracking-meta-item">
+                <CreditCard size={16} />
+                <div>
+                  <span>Método de pago</span>
+                  <strong>
+                    {order.paymentMethod}
+                    {order.paymentReference ? ` · Ref: ${order.paymentReference}` : ''}
+                  </strong>
+                </div>
+              </div>
+              <div className="tracking-meta-item">
+                <MapPin size={16} />
+                <div>
+                  <span>Entrega</span>
+                  <strong>{order.shippingAddress || 'Recojo en tienda / Por coordinar'}</strong>
+                </div>
+              </div>
+              <div className="tracking-meta-item">
+                <Package size={16} />
+                <div>
+                  <span>Total del pedido</span>
+                  <strong>
+                    S/ {Number(order.totalAmount || 0).toFixed(2)} ({order.totalItems}{' '}
+                    {order.totalItems === 1 ? 'artículo' : 'artículos'})
+                  </strong>
+                </div>
+              </div>
             </div>
-            <div className="flow-vertical-timeline">
-              {pasosLogistica.map((paso) => {
-                let esCompletado = paso.id < pasoActual;
-                let esActivo = paso.id === pasoActual;
-                let claseEstado = "step-pending";
-                if (esCompletado) claseEstado = "step-completed";
-                if (esActivo) claseEstado = "step-active";
 
+            <ol className="tracking-timeline">
+              {DELIVERY_STEPS.map((step) => {
+                const Icon = step.icon;
+                const done = currentStage >= step.stage;
+                const active = currentStage === step.stage;
                 return (
-                  <div key={paso.id} className={`timeline-step-row ${claseEstado}`}>
-                    <div className="step-badge-icon">{esCompletado ? "✓" : paso.icono}</div>
-                    <div className="step-text-content">
-                      <h3 className="step-title-text">{paso.titulo}</h3>
-                      <p className="step-description-text">{paso.descripcion}</p>
+                  <li
+                    key={step.stage}
+                    className={`tracking-step ${done ? 'tracking-step--done' : ''} ${active ? 'tracking-step--active' : ''}`}
+                  >
+                    <span className="tracking-step__icon">
+                      <Icon size={16} />
+                    </span>
+                    <div>
+                      <strong>{step.title}</strong>
+                      <p>{step.desc}</p>
                     </div>
-                  </div>
+                  </li>
                 );
               })}
-            </div>
+            </ol>
           </section>
 
+          <section className="tracking-card">
+            <h3 className="tracking-section-title">Productos en este pedido</h3>
+            <div className="tracking-items">
+              {order.items?.map((item) => (
+                <div key={item.id} className="tracking-item">
+                  <div className="tracking-item__img">
+                    {item.product?.images?.[0]?.url ? (
+                      <img src={item.product.images[0].url} alt={item.product?.title} />
+                    ) : (
+                      <span>📦</span>
+                    )}
+                  </div>
+                  <div className="tracking-item__info">
+                    <strong>{item.product?.title || 'Producto'}</strong>
+                    <span>
+                      Cantidad: {item.quantity} · S/ {Number(item.totalPrice).toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
+      ) : (
+        !loading &&
+        !error && (
+          <div className="tracking-empty">
+            <Truck size={40} />
+            <h3>Ingresa tu código de pedido</h3>
+            <p>
+              Cuando compras en la tienda te entregamos un código (como <code>ORD-000012</code>)
+              para seguir cada etapa desde el pago hasta la entrega.
+            </p>
+            {!logged && (
+              <Link to="/login" className="tracking-login-btn">
+                Inicia sesión para ver tus pedidos automáticamente
+              </Link>
+            )}
+          </div>
+        )
       )}
     </div>
   );

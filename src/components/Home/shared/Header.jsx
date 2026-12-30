@@ -30,7 +30,7 @@ const Header = ({ inputValue, handleSearchName }) => {
                     <input
                         className='header-search__input'
                         type='text'
-                        placeholder='buscar'
+                        placeholder='Buscar productos...'
                         value={inputValue}
                         onChange={handleSearchName}
                     />
@@ -51,10 +51,10 @@ const Header = ({ inputValue, handleSearchName }) => {
                             </Link>
                         </li>
                         <li>
-                            <Link to='/aboutUs' onClick={closeMenu}>About us</Link>
+                            <Link to='/Tracking' onClick={closeMenu}>Tracking</Link>
                         </li>
                         <li>
-                            <Link to='/Tracking' onClick={closeMenu}>Tracking</Link>
+                            <Link to='/aboutUs' onClick={closeMenu}>Nosotros</Link>
                         </li>
 
                         {logged ? (
@@ -76,20 +76,37 @@ const Header = ({ inputValue, handleSearchName }) => {
                         ) : (
                             <>
                                 <li>
-                                    <Link to='/login' onClick={closeMenu}>Login</Link>
+                                    <Link to='/login' onClick={closeMenu}>Ingresar</Link>
                                 </li>
                                 <li>
                                     <Link to='/register' className='header-register-link' onClick={closeMenu}>
-                                        Register
+                                        Registrarse
                                     </Link>
                                 </li>
                             </>
                         )}
                     </ul>
 
-                    <div className='hamburger' onClick={() => setMenuOpen(!menuOpen)}>
-                        <i className='bx bx-menu'></i>
-                    </div>
+                    <Link
+                        to='/cart'
+                        className='header-mobile-cart'
+                        onClick={closeMenu}
+                        aria-label='Ir al carrito'
+                    >
+                        <i className='bx bx-cart'></i>
+                        {cartCount > 0 && (
+                            <span className='header-cart-badge'>{cartCount}</span>
+                        )}
+                    </Link>
+
+                    <button
+                        type='button'
+                        className='hamburger'
+                        onClick={() => setMenuOpen(!menuOpen)}
+                        aria-label='Abrir menú'
+                    >
+                        <i className={menuOpen ? 'bx bx-x' : 'bx bx-menu'}></i>
+                    </button>
                 </nav>
             </div>
             {isHome && (
