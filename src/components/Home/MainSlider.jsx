@@ -1,26 +1,35 @@
-import { useEffect, useMemo, useState } from "react"
-import { useSelector } from "react-redux"
+import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-import { ArrowRight, ChevronLeft, ChevronRight, Star } from "lucide-react"
+import axios from "axios"
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react"
+import { baseUrl } from "../../services/constants"
 import { safeImageUrl } from "../../utils/safeImageUrl"
 import "./styles/MainSlider.css"
 
 const MainSlider = () => {
-  const productsGlobal = useSelector((state) => state.productsGlobal)
-
-  const slides = useMemo(() => {
-    const list = productsGlobal?.results || []
-    if (list.length === 0) return []
-    const withImage = list.filter((p) => p.images?.[0]?.url && Number(p.stock ?? 0) > 0)
-    const source = withImage.length > 0 ? withImage : list
-    // Priorizar mejor valorados y más recientes (máximo 4 destacados)
-    return [...source]
-      .sort((a, b) => (Number(b.ratingAvg) || 0) - (Number(a.ratingAvg) || 0) || b.id - a.id)
-      .slice(0, 4)
-  }, [productsGlobal])
-
+  const [slides, setSlides] = useState([])
+  const [loading, setLoading] = useState(true)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [isAutoPlaying, setIsAutoPlaying] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    axios
+      .get(`${baseUrl}/promotions`)
+      .then((res) => {
+        if (!active) return
+        if (Array.isArray(res.data)) {
+          setSlides(res.data)
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     if (currentIndex >= slides.length && slides.length > 0) {
@@ -36,99 +45,103 @@ const MainSlider = () => {
     return () => clearInterval(timer)
   }, [isAutoPlaying, slides.length])
 
-  if (slides.length === 0) {
+  if (loading) {
     return (
-      <div className="hero-banner hero-banner--skeleton" aria-hidden="true">
-        <div className="hero-banner__skeleton-box" />
+      <div className="promo-slider promo-slider--skeleton" aria-hidden="true">
+        <div className="promo-slider__shimmer" />
       </div>
     )
   }
 
-  const active = slides[currentIndex] || slides[0]
-  const imgUrl = safeImageUrl(active?.images?.[0]?.url)
-  const ratingAvg = Number(active?.ratingAvg || 0)
-  const reviewCount = Number(active?.reviewCount || 0)
+  if (slides.length === 0) return null
+
+  const activeSlide = slides[currentIndex] || slides[0]
+  const bgImg = safeImageUrl(activeSlide.imageUrl || "")
+  const theme = activeSlide.theme || "slate"
+  const ctaLink = activeSlide.ctaLink || "/"
+  const isExternal = /^https?:\/\//i.test(ctaLink)
 
   const nextSlide = () => setCurrentIndex((prev) => (prev + 1) % slides.length)
   const prevSlide = () => setCurrentIndex((prev) => (prev - 1 + slides.length) % slides.length)
 
   return (
     <section
-      className="hero-banner"
+      className={`promo-slider promo-slider--${theme}`}
       onMouseEnter={() => setIsAutoPlaying(false)}
       onMouseLeave={() => setIsAutoPlaying(true)}
-      aria-label="Productos destacados"
+      aria-label="Promociones"
     >
-      <div className="hero-banner__inner">
-        <div className="hero-banner__copy">
-          <div className="hero-banner__meta">
-            <span className="hero-banner__badge">
-              {active.category?.name || "Destacado"}
-            </span>
-            {reviewCount > 0 && (
-              <span className="hero-banner__rating">
-                <Star size={13} fill="#f59e0b" color="#f59e0b" />
-                {ratingAvg.toFixed(1)} ({reviewCount})
-              </span>
-            )}
-          </div>
+      {bgImg && (
+        <div
+          className="promo-slider__bg"
+          style={{ backgroundImage: `url(${bgImg})` }}
+        />
+      )}
+      <div className="promo-slider__overlay" />
 
-          <h2 className="hero-banner__title">{active.title}</h2>
-
-          {active.description?.trim() && (
-            <p className="hero-banner__desc">{active.description.trim()}</p>
+      <div className="promo-slider__content">
+        <div className="promo-slider__copy">
+          {activeSlide.tag && (
+            <span className="promo-slider__tag">{activeSlide.tag}</span>
           )}
-
-          <div className="hero-banner__actions">
-            <span className="hero-banner__price">
-              S/ {Number(active.price || 0).toFixed(2)}
-            </span>
-            <Link to={`/product/${active.id}`} className="hero-banner__cta">
-              Ver producto
-              <ArrowRight size={15} />
-            </Link>
-          </div>
+          <h2 className="promo-slider__title">{activeSlide.title}</h2>
+          {activeSlide.subtitle && (
+            <p className="promo-slider__subtitle">{activeSlide.subtitle}</p>
+          )}
         </div>
 
-        <Link to={`/product/${active.id}`} className="hero-banner__media">
-          {imgUrl ? (
-            <img src={imgUrl} alt={active.title} />
-          ) : (
-            <div className="hero-banner__media-empty">Sin imagen</div>
-          )}
-        </Link>
+        {activeSlide.ctaText && (
+          <div className="promo-slider__cta-wrap">
+            {isExternal ? (
+              <a
+                href={ctaLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="promo-slider__cta"
+              >
+                <span>{activeSlide.ctaText}</span>
+                <ArrowRight size={15} />
+              </a>
+            ) : (
+              <Link to={ctaLink} className="promo-slider__cta">
+                <span>{activeSlide.ctaText}</span>
+                <ArrowRight size={15} />
+              </Link>
+            )}
+          </div>
+        )}
       </div>
 
       {slides.length > 1 && (
-        <div className="hero-banner__controls">
-          <div className="hero-banner__dots">
+        <div className="promo-slider__footer">
+          <div className="promo-slider__dots">
             {slides.map((s, idx) => (
               <button
-                key={s.id}
+                key={s.id || idx}
                 type="button"
                 onClick={() => setCurrentIndex(idx)}
-                className={`hero-banner__dot ${idx === currentIndex ? "active" : ""}`}
-                aria-label={`Ver destacado ${idx + 1}`}
+                className={`promo-slider__dot ${idx === currentIndex ? "active" : ""}`}
+                aria-label={`Ver promoción ${idx + 1}`}
               />
             ))}
           </div>
 
-          <div className="hero-banner__arrows">
+          <div className="promo-slider__arrows">
             <button
               type="button"
               onClick={prevSlide}
-              className="hero-banner__arrow"
-              aria-label="Anterior"
+              className="promo-slider__arrow"
+              aria-label="Promoción anterior"
             >
-              <ChevronLeft size={16} />
+              <ChevronLeft size={15} />
             </button>
             <button
               type="button"
               onClick={nextSlide}
-              className="hero-banner__arrow"
-              aria-label="Siguiente"
+              className="promo-slider__arrow"
+              aria-label="Siguiente promoción"
             >
-              <ChevronRight size={16} />
+              <ChevronRight size={15} />
             </button>
           </div>
         </div>

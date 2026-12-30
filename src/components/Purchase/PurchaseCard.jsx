@@ -1,111 +1,125 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { Calendar, CreditCard, Truck } from 'lucide-react'
 import { safeImageUrl } from '../../utils/safeImageUrl'
 import './styles/PurchaseCard.css'
 
 const STAGE_LABELS = {
     1: 'Pedido registrado',
-    2: 'Pago verificado',
-    3: 'Preparando envío',
+    2: 'Pago confirmado',
+    3: 'En preparación',
     4: 'En camino',
-    5: 'Entregado'
+    5: 'Entregado',
 }
 
-const PurchaseCard = ({ prod }) => {
-    const product = prod?.product || {}
-    const imageUrl = safeImageUrl(product?.images?.[0]?.url || '')
-    const unitPrice = Number(product?.price) || 0
-    const qty = Number(prod?.quantity) || 1
-    const total = Number(prod?.totalPrice ?? qty * unitPrice)
-    const orderCode = prod?.orderCode || `ORD-${String(prod?.id || 0).padStart(6, '0')}`
-    const paymentMethod = prod?.paymentMethod || 'Yape'
-    const isCancelled = prod?.status === 'cancelled'
-    const isPaid = prod?.paymentStatus === 'paid' || prod?.status === 'completed'
-    const stageLabel = isCancelled
-        ? 'Cancelado'
-        : STAGE_LABELS[Number(prod?.deliveryStage) || 1] || 'Pedido registrado'
+const PurchaseCard = ({ order }) => {
+    const isCancelled = order.status === 'cancelled'
+    const isDelivered = !isCancelled && order.deliveryStage >= 5
+    const isPaid = order.paymentStatus === 'paid' || order.status === 'completed'
 
-    const dateText = prod?.createdAt
-        ? new Date(prod.createdAt).toLocaleDateString('es-PE', {
+    const statusText = isCancelled
+        ? 'Cancelado'
+        : isDelivered
+          ? 'Entregado'
+          : !isPaid
+            ? 'Pendiente de confirmación'
+            : STAGE_LABELS[order.deliveryStage] || 'En proceso'
+
+    const dotClass = isCancelled
+        ? 'is-cancelled'
+        : isDelivered
+          ? 'is-delivered'
+          : isPaid
+            ? 'is-active'
+            : 'is-pending'
+
+    const dateText = order.createdAt
+        ? new Date(order.createdAt).toLocaleDateString('es-PE', {
               day: '2-digit',
               month: 'short',
-              year: 'numeric'
+              year: 'numeric',
           })
         : ''
 
     return (
-        <article className='purchase-card'>
-            <div className='purchase-card__top'>
-                <span className='purchase-card__code'>{orderCode}</span>
-                <div className='purchase-card__badges'>
-                    {isCancelled ? (
-                        <span className='purchase-badge purchase-badge--cancelled'>Cancelado</span>
-                    ) : (
-                        <>
-                            <span className={`purchase-badge ${isPaid ? 'purchase-badge--paid' : 'purchase-badge--pending'}`}>
-                                {isPaid ? 'Pago aprobado' : 'Pago por verificar'}
-                            </span>
-                            <span className='purchase-badge purchase-badge--stage'>{stageLabel}</span>
-                        </>
-                    )}
-                </div>
-            </div>
-
-            <div className='purchase-card__body'>
-                <div className='purchase-card__media'>
-                    {imageUrl ? (
-                        <img src={imageUrl} alt={product?.title || 'Producto'} />
-                    ) : (
-                        <div className='purchase-card__placeholder'>Sin imagen</div>
-                    )}
+        <article className='order-card'>
+            <header className='order-card__head'>
+                <div className='order-card__meta'>
+                    {dateText && <span className='order-card__date'>{dateText}</span>}
+                    <span className='order-card__sep'>·</span>
+                    <span className='order-card__code'>{order.orderCode}</span>
                 </div>
 
-                <div className='purchase-card__info'>
-                    <h3>{product?.title || 'Producto'}</h3>
-                    <p className='purchase-card__qty'>
-                        {qty} × S/ {unitPrice.toFixed(2)}
-                    </p>
-                    <div className='purchase-card__meta'>
-                        <span>
-                            <CreditCard size={13} /> {paymentMethod}
-                        </span>
-                        {dateText && (
-                            <span>
-                                <Calendar size={13} /> {dateText}
-                            </span>
-                        )}
-                    </div>
-                </div>
-
-                <div className='purchase-card__total'>
-                    <small>Total</small>
-                    <strong>S/ {total.toFixed(2)}</strong>
-                </div>
-            </div>
-
-            <div className='purchase-card__footer'>
-                <span className='purchase-card__address'>
-                    {prod?.shippingAddress || 'Recojo en tienda / Por coordinar'}
+                <span className={`order-card__status ${dotClass}`}>
+                    <i className='order-card__dot' aria-hidden='true' />
+                    {statusText}
                 </span>
-                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-                    {!isCancelled && product?.id && (
-                        <Link
-                            to={`/product/${product.id}`}
-                            className='purchase-card__track'
-                            style={{ background: '#fef3c7', color: '#92400e' }}
-                        >
-                            ★ Calificar
-                        </Link>
-                    )}
-                    <Link
-                        to={`/Tracking?code=${encodeURIComponent(orderCode)}`}
-                        className='purchase-card__track'
-                    >
-                        <Truck size={14} /> Seguir pedido
-                    </Link>
-                </div>
+            </header>
+
+            <div className='order-card__items'>
+                {order.items.map((item) => {
+                    const img = safeImageUrl(item.product?.images?.[0]?.url || '')
+                    return (
+                        <div key={item.id} className='order-item'>
+                            <Link
+                                to={item.product?.id ? `/product/${item.product.id}` : '/'}
+                                className='order-item__media'
+                            >
+                                {img ? (
+                                    <img src={img} alt={item.product?.title || 'Producto'} />
+                                ) : (
+                                    <span className='order-item__noimg'>Sin foto</span>
+                                )}
+                            </Link>
+
+                            <div className='order-item__info'>
+                                <Link
+                                    to={item.product?.id ? `/product/${item.product.id}` : '/'}
+                                    className='order-item__title'
+                                >
+                                    {item.product?.title || 'Producto'}
+                                </Link>
+                                <span className='order-item__sub'>
+                                    {item.quantity} {item.quantity === 1 ? 'unidad' : 'unidades'} · S/{' '}
+                                    {item.unitPrice.toFixed(2)}
+                                </span>
+                            </div>
+
+                            <div className='order-item__right'>
+                                <strong className='order-item__price'>
+                                    S/ {item.lineTotal.toFixed(2)}
+                                </strong>
+                                {!isCancelled && item.product?.id && (
+                                    <Link
+                                        to={`/product/${item.product.id}`}
+                                        className='order-item__rate'
+                                    >
+                                        Opinar
+                                    </Link>
+                                )}
+                            </div>
+                        </div>
+                    )
+                })}
             </div>
+
+            <footer className='order-card__foot'>
+                <div className='order-card__summary'>
+                    <span className='order-card__pay'>
+                        {order.paymentMethod} ·{' '}
+                        {order.shippingAddress || 'Recojo en tienda'}
+                    </span>
+                    <strong className='order-card__total'>
+                        Total S/ {order.totalAmount.toFixed(2)}
+                    </strong>
+                </div>
+
+                <Link
+                    to={`/Tracking?code=${encodeURIComponent(order.orderCode)}`}
+                    className='order-card__action'
+                >
+                    Ver seguimiento
+                </Link>
+            </footer>
         </article>
     )
 }
