@@ -65,22 +65,41 @@
 }
 
 .header-nav__ul {
-    gap: 2em;
+    gap: 1.5em;
     display: flex;
+    align-items: center;
 }
-
-
-
 
 .header-nav__ul li,
 .header-nav__ul li a {
     color: #000000;
-    font-size: 1.2rem;
+    font-size: 1.05rem;
     text-decoration: none;
     font-weight: 600;
-    transition: color 0.3s ease, transform 0.3s ease;
+    transition: color 0.2s ease, transform 0.2s ease;
 }
 
+.header-cart-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    position: relative;
+}
+
+.header-cart-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #111827;
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1;
+}
 
 .hamburger {
     display: none;

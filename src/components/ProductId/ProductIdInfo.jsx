@@ -2,11 +2,10 @@ import React, { useState } from 'react'
 import { postCartThunk } from '../../store/slices/cart.slice'
 import { useDispatch } from 'react-redux'
 import './styles/ProductIdInfo.css'
-import { useNavigate } from 'react-router-dom'
 
 const ProductIdInfo = ({ product }) => {
-
     const [quantity, setQuantity] = useState(1)
+    const [added, setAdded] = useState(false)
 
     const handleQuantityAdd = () => {
         setQuantity(quantity + 1)
@@ -17,21 +16,19 @@ const ProductIdInfo = ({ product }) => {
             setQuantity(quantity - 1)
         }
     }
-   
 
     const dispatch = useDispatch()
 
-    const handleAddCart = () => {
-    
-        dispatch(postCartThunk(product, quantity))
+    const handleAddCart = async () => {
+        if (!product) return
+        await dispatch(postCartThunk(product, quantity))
+        setAdded(true)
+        setTimeout(() => setAdded(false), 1600)
     }
-
-
-
 
     return (
         <section className='productId-I'>
-            <h3 className='productId-I__title' >{product?.title}</h3>
+            <h3 className='productId-I__title'>{product?.title}</h3>
             <p className='productId-I__description'>{product?.description}</p>
             <footer>
                 <div className='productId-I__ftr-price'>
@@ -40,25 +37,29 @@ const ProductIdInfo = ({ product }) => {
                 </div>
                 <div className='productId-I__ftr-stock'>
                     <span> • En stock</span>
-                    <span> &mdash; {product?.stock}  unidades</span>
+                    <span> &mdash; {product?.stock} unidades</span>
                 </div>
                 <div className='productId-rating'>
                     <i className='bx bxs-star'></i>
                     <i className='bx bxs-star'></i>
                     <i className='bx bxs-star'></i>
                     <i className='bx bxs-star'></i>
-                    <i className='bx bxs-star-half' ></i> <span>4.5</span>
-
+                    <i className='bx bxs-star-half'></i> <span>4.5</span>
                 </div>
                 <div className='productId-buyItem'>
-
-                <div className='productId-quantity'>
-                    <button className='productId-quantity__minus' onClick={handleQuantityMinus} >-</button>
-                    <div>{quantity}</div>
-                    <button className='productId-quantity__add' onClick={handleQuantityAdd}>+</button>
-                </div>
-                <button className='productId-addCart' onClick={handleAddCart}>Añadir al carrito <i className='bx bx-cart'></i></button>
-
+                    <div className='productId-quantity'>
+                        <button className='productId-quantity__minus' onClick={handleQuantityMinus}>-</button>
+                        <div>{quantity}</div>
+                        <button className='productId-quantity__add' onClick={handleQuantityAdd}>+</button>
+                    </div>
+                    <button
+                        className='productId-addCart'
+                        onClick={handleAddCart}
+                        style={added ? { background: '#16a34a' } : undefined}
+                    >
+                        {added ? 'Añadido al carrito ✓' : 'Añadir al carrito'}{' '}
+                        <i className={added ? 'bx bx-check' : 'bx bx-cart'}></i>
+                    </button>
                 </div>
             </footer>
         </section>
