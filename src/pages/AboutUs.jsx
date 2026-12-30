@@ -1,105 +1,187 @@
-import React from 'react';
-import './styles/AboutUs.css';
+import React, { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useSelector } from 'react-redux'
+import axios from 'axios'
+import { ArrowRight, CreditCard, PackageCheck, ShieldCheck, Truck } from 'lucide-react'
+import { baseUrl } from '../services/constants'
+import './styles/AboutUs.css'
 
-const categorias = [
-  { id: 1, nombre: 'Carga y energía', descripcion: 'Cargadores rápidos, power banks y cables certificados.' },
-  { id: 2, nombre: 'Audio', descripcion: 'Audífonos, parlantes y micrófonos para trabajar, jugar y crear.' },
-  { id: 3, nombre: 'Protección', descripcion: 'Fundas, láminas y estuches para celulares, tablets y laptops.' },
-  { id: 4, nombre: 'Gaming', descripcion: 'Mandos, teclados, mouse y soportes para tu setup.' },
-  { id: 5, nombre: 'Hogar inteligente', descripcion: 'Enchufes, focos y cámaras que se controlan desde el celular.' },
-  { id: 6, nombre: 'Almacenamiento', descripcion: 'Memorias, discos externos y lectores de tarjetas.' },
-];
-
-const valores = [
-  { id: 1, titulo: 'Probamos antes de vender', texto: 'Cada producto pasa por nuestras manos. Si no lo usaríamos, no está en el catálogo.' },
-  { id: 2, titulo: 'Garantía por escrito', texto: 'Todos los accesorios incluyen garantía. Si falla, lo cambiamos sin discusiones.' },
-  { id: 3, titulo: 'Precios claros', texto: 'El precio que ves es el que pagas. Sin cargos ocultos ni letras pequeñas.' },
-  { id: 4, titulo: 'Atención que responde', texto: 'Escríbenos por WhatsApp y te contesta una persona, con nombre y con tiempo para ayudarte.' },
-];
-
-const historia = [
-  { anio: '2019', texto: 'Empezamos vendiendo cables y fundas desde un pequeño stand.' },
-  { anio: '2021', texto: 'Abrimos la tienda online y comenzamos a enviar a todo el país.' },
-  { anio: '2023', texto: 'Sumamos audio, gaming y hogar inteligente al catálogo.' },
-  { anio: '2026', texto: 'Hoy atendemos a miles de clientes y seguimos probando cada producto.' },
-];
+const PILLARS = [
+  {
+    id: 1,
+    icon: ShieldCheck,
+    title: 'Compra protegida y clara',
+    text: 'Precios transparentes en soles (S/), stock en tiempo real y reseñas únicamente de compradores verificados.',
+  },
+  {
+    id: 2,
+    icon: Truck,
+    title: 'Seguimiento paso a paso',
+    text: 'Cada pedido recibe un código único para revisar el estado de verificación de pago y despacho en cualquier momento.',
+  },
+  {
+    id: 3,
+    icon: PackageCheck,
+    title: 'Control real de inventario',
+    text: 'Nuestro catálogo está conectado directamente con almacén y punto de venta para evitar quiebres de stock.',
+  },
+]
 
 export default function AboutUs() {
+  const productsGlobal = useSelector((state) => state.productsGlobal)
+  const products = productsGlobal?.results || []
+
+  const [categories, setCategories] = useState([])
+  const [paymentMethods, setPaymentMethods] = useState([])
+
+  useEffect(() => {
+    axios
+      .get(`${baseUrl}/categories`)
+      .then((res) => {
+        if (Array.isArray(res.data)) setCategories(res.data)
+      })
+      .catch(() => {})
+
+    axios
+      .get(`${baseUrl}/payments/methods`)
+      .then((res) => {
+        if (Array.isArray(res.data)) {
+          setPaymentMethods(res.data.filter((m) => m.enabled !== false))
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  const categoryCounts = useMemo(() => {
+    const map = {}
+    products.forEach((p) => {
+      if (p.categoryId) map[p.categoryId] = (map[p.categoryId] || 0) + 1
+    })
+    return map
+  }, [products])
+
+  const inStockCount = useMemo(
+    () => products.filter((p) => Number(p.stock ?? 0) > 0).length,
+    [products]
+  )
+
   return (
-    <div className="about-page">
-      <header className="about-hero">
-        <h1 className="about-hero__title">
-          Accesorios tecnológicos que funcionan, de verdad.
+    <main className='about-page'>
+      <header className='about-hero'>
+        <span className='about-hero__eyebrow'>Tienda online oficial</span>
+        <h1 className='about-hero__title'>
+          Tecnología y componentes seleccionados, con stock real.
         </h1>
-        <p className="about-hero__text">
-          Somos una tienda de accesorios para celulares, computadoras, audio y gaming.
-          Seleccionamos productos confiables para que no compres dos veces lo mismo.
+        <p className='about-hero__text'>
+          Conectamos catálogo, pagos y despacho en un solo sistema para que compres rápido,
+          claro y con seguimiento en tiempo real desde cualquier dispositivo.
         </p>
-        <div className="about-hero__actions">
-          <a href="/tienda" className="btn btn--primary">Ver productos</a>
-          <a href="/contacto" className="btn btn--ghost">Hablar con nosotros</a>
+
+        <div className='about-hero__actions'>
+          <Link to='/' className='about-btn about-btn--primary'>
+            Explorar catálogo <ArrowRight size={16} />
+          </Link>
+          <Link to='/Tracking' className='about-btn about-btn--ghost'>
+            Seguir un pedido
+          </Link>
+        </div>
+
+        <div className='about-stats'>
+          <div className='about-stat'>
+            <strong>{products.length}</strong>
+            <span>Productos activos</span>
+          </div>
+          <div className='about-stat'>
+            <strong>{inStockCount}</strong>
+            <span>Disponibles en stock</span>
+          </div>
+          <div className='about-stat'>
+            <strong>{categories.length}</strong>
+            <span>Categorías</span>
+          </div>
+          <div className='about-stat'>
+            <strong>{paymentMethods.length || 5}</strong>
+            <span>Métodos de pago</span>
+          </div>
         </div>
       </header>
 
-      <section className="about-story">
-        <div className="about-story__intro">
-          <h2 className="about-heading">Quiénes somos</h2>
-          <p className="about-paragraph">
-            Todo empezó con un cable que dejó de cargar a la semana de comprarlo.
-            Nos cansamos de los accesorios que prometen mucho y duran poco, así que
-            decidimos armar la tienda que nos hubiera gustado encontrar.
-          </p>
-          <p className="about-paragraph">
-            Hoy trabajamos directamente con proveedores verificados, revisamos cada lote
-            y explicamos en lenguaje simple qué hace cada producto y para quién sirve.
-          </p>
+      {categories.length > 0 && (
+        <section className='about-section'>
+          <div className='about-section__head'>
+            <h2>Categorías disponibles</h2>
+            <p>Explora nuestro catálogo actualizado directamente desde la tienda.</p>
+          </div>
+
+          <div className='about-cats-grid'>
+            {categories.map((cat) => {
+              const count = categoryCounts[cat.id] || 0
+              return (
+                <Link
+                  key={cat.id}
+                  to={`/?categoryId=${cat.id}`}
+                  className='about-cat-card'
+                >
+                  <div>
+                    <h3>{cat.name}</h3>
+                    <span>
+                      {count} {count === 1 ? 'producto' : 'productos'}
+                    </span>
+                  </div>
+                  <ArrowRight size={18} />
+                </Link>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
+      <section className='about-section'>
+        <div className='about-section__head'>
+          <h2>Cómo trabajamos</h2>
+          <p>Procesos simples y transparentes en cada etapa de tu compra.</p>
         </div>
 
-        <ol className="timeline">
-          {historia.map((hito) => (
-            <li key={hito.anio} className="timeline__item">
-              <span className="timeline__year">{hito.anio}</span>
-              <p className="timeline__text">{hito.texto}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section className="about-categories">
-        <h2 className="about-heading">Lo que encontrarás</h2>
-        <div className="categories-grid">
-          {categorias.map((cat) => (
-            <article key={cat.id} className="category-card">
-              <h3 className="category-card__name">{cat.nombre}</h3>
-              <p className="category-card__desc">{cat.descripcion}</p>
-            </article>
-          ))}
+        <div className='about-pillars-grid'>
+          {PILLARS.map((item) => {
+            const Icon = item.icon
+            return (
+              <article key={item.id} className='about-pillar-card'>
+                <div className='about-pillar-card__icon'>
+                  <Icon size={20} />
+                </div>
+                <h3>{item.title}</h3>
+                <p>{item.text}</p>
+              </article>
+            )
+          })}
         </div>
       </section>
 
-      <section className="about-values">
-        <h2 className="about-heading">Nuestra forma de trabajar</h2>
-        <dl className="values-list">
-          {valores.map((valor) => (
-            <div key={valor.id} className="values-list__row">
-              <dt className="values-list__title">{valor.titulo}</dt>
-              <dd className="values-list__text">{valor.texto}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      {paymentMethods.length > 0 && (
+        <section className='about-section'>
+          <div className='about-section__head'>
+            <h2>Métodos de pago habilitados</h2>
+            <p>Opciones flexibles disponibles al finalizar tu compra.</p>
+          </div>
 
-      <section className="about-cta">
-        <h2 className="about-cta__title">¿No sabes cuál elegir?</h2>
-        <p className="about-cta__text">
-          Cuéntanos qué dispositivo tienes y para qué lo usas. Te recomendamos el accesorio justo.
-        </p>
-        <a href="/contacto" className="btn btn--light">Pedir recomendación</a>
-      </section>
+          <div className='about-payments-grid'>
+            {paymentMethods.map((method) => (
+              <article key={method.id} className='about-payment-card'>
+                <div className='about-payment-card__top'>
+                  <CreditCard size={16} />
+                  <strong>{method.name}</strong>
+                </div>
+                <p>{method.description}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
-      <footer className="about-footer">
-        <p>© 2026 Tu Tienda Tech. Todos los derechos reservados.</p>
+      <footer className='about-footer'>
+        <p>© {new Date().getFullYear()} Store Online. Todos los derechos reservados.</p>
       </footer>
-    </div>
-  );
+    </main>
+  )
 }

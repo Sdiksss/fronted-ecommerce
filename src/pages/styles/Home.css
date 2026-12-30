@@ -81,6 +81,15 @@
     font-weight: 600;
 }
 
+.home-search-meta {
+    font-size: 0.88rem;
+    color: #475569;
+}
+
+.home-search-meta strong {
+    color: #0f172a;
+}
+
 .Home-products {
     width: 100%;
     display: flex;

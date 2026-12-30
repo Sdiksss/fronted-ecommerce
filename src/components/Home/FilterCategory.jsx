@@ -1,45 +1,35 @@
-import React, { useEffect } from 'react'
-import useFetch from '../../hooks/useFetch'
-import { getAllProductsThunk } from '../../store/slices/products.slice'
-import { useDispatch } from 'react-redux'
+import React from 'react'
 import './styles/FilterCategory.css'
-import {baseUrl} from "../../services/constants"
 
-const FilterCategory = () => {
-
-    const Url = `${baseUrl}/categories`
-    //`http://localhost:8080/categories`
-    const [categories, getAllcategories] = useFetch(Url)
-
-    useEffect(() => {
-        getAllcategories()
-    }, [])
-
-    const dispatch = useDispatch()
-
-    const handleFilterCategory = (id) => {
-        if (id) {
-            const url = `${baseUrl}/products?categoryId=${id}`
-            //`http://localhost:8080/products?categoryId=${id}`
-            dispatch(getAllProductsThunk(url))
-        } else {
-            dispatch(getAllProductsThunk())
-        }
+const FilterCategory = ({ categories = [], activeCat = 'all', onSelectCategory }) => {
+    const handlePick = (id) => {
+        if (onSelectCategory) onSelectCategory(id)
     }
 
     return (
         <article className='filterCategory__container'>
-            <h4>Categories</h4>
+            <h4 className='filterCategory__title'>Categorías</h4>
             <ul className='filterCategory__ul'>
-                <li className='filterCategory__ul__li'
-                    onClick={() => handleFilterCategory()}>
-                    All categories
+                <li>
+                    <button
+                        type='button'
+                        className={`filterCategory__btn ${activeCat === 'all' ? 'active' : ''}`}
+                        onClick={() => handlePick('all')}
+                    >
+                        Todas las categorías
+                    </button>
                 </li>
-                {categories?.map(category => (
-                    <li className='filterCategory__ul__li'
-                        onClick={() => handleFilterCategory(category.id)}
-                        key={category.id}>
-                        {category.name}
+                {categories.map((category) => (
+                    <li key={category.id}>
+                        <button
+                            type='button'
+                            className={`filterCategory__btn ${
+                                String(activeCat) === String(category.id) ? 'active' : ''
+                            }`}
+                            onClick={() => handlePick(category.id)}
+                        >
+                            {category.name}
+                        </button>
                     </li>
                 ))}
             </ul>

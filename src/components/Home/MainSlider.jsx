@@ -1,161 +1,139 @@
-
-import { useState, useEffect } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { useSelector } from "react-redux"
+import { Link } from "react-router-dom"
+import { ArrowRight, ChevronLeft, ChevronRight, Star } from "lucide-react"
+import { safeImageUrl } from "../../utils/safeImageUrl"
 import "./styles/MainSlider.css"
 
 const MainSlider = () => {
-  const slides = [
-    {
-      id: 1,
-      title: "Bienvenido a TemuStore",
-      subtitle: "Tecnología de Última Generación",
-      description: "Encuentra los mejores productos al mejor precio con garantía y envío gratis.",
-      image: "/placeholder.svg?height=600&width=1200&text=Technology",
-      cta: "Ver Productos",
-      ctaLink: "/productos",
-      badge: "Nuevo",
-      gradientClass: "gradient-blue-purple",
-    },
-    {
-      id: 2,
-      title: "Ofertas Semanales",
-      subtitle: "Hasta 50% de Descuento",
-      description: "Descuentos increíbles en laptops, smartphones, tablets y accesorios premium.",
-      image: "/placeholder.svg?height=600&width=1200&text=Laptop+Deals",
-      cta: "Ver Ofertas",
-      ctaLink: "/ofertas",
-      badge: "Oferta",
-      gradientClass: "gradient-red-orange",
-    },
-    {
-      id: 3,
-      title: "Nuevos Lanzamientos",
-      subtitle: "Sé el Primero en Tenerlo",
-      description: "Lo último en innovación tecnológica. Pre-ordena ahora y recibe beneficios exclusivos.",
-      image: "/placeholder.svg?height=600&width=1200&text=Innovation",
-      cta: "Explorar",
-      ctaLink: "/novedades",
-      badge: "Exclusivo",
-      gradientClass: "gradient-green-teal",
-    },
-  ]
+  const productsGlobal = useSelector((state) => state.productsGlobal)
+
+  const slides = useMemo(() => {
+    const list = productsGlobal?.results || []
+    if (list.length === 0) return []
+    const withImage = list.filter((p) => p.images?.[0]?.url && Number(p.stock ?? 0) > 0)
+    const source = withImage.length > 0 ? withImage : list
+    // Priorizar mejor valorados y más recientes (máximo 4 destacados)
+    return [...source]
+      .sort((a, b) => (Number(b.ratingAvg) || 0) - (Number(a.ratingAvg) || 0) || b.id - a.id)
+      .slice(0, 4)
+  }, [productsGlobal])
 
   const [currentIndex, setCurrentIndex] = useState(0)
   const [isAutoPlaying, setIsAutoPlaying] = useState(true)
 
-  const nextSlide = () => {
-    setCurrentIndex((prev) => (prev + 1) % slides.length)
-  }
-
-  const prevSlide = () => {
-    setCurrentIndex((prev) => (prev - 1 + slides.length) % slides.length)
-  }
-
-  const goToSlide = (index) => {
-    setCurrentIndex(index)
-  }
+  useEffect(() => {
+    if (currentIndex >= slides.length && slides.length > 0) {
+      setCurrentIndex(0)
+    }
+  }, [slides.length, currentIndex])
 
   useEffect(() => {
-    if (!isAutoPlaying) return
-
-    const timer = setInterval(nextSlide, 5000)
+    if (!isAutoPlaying || slides.length <= 1) return
+    const timer = setInterval(() => {
+      setCurrentIndex((prev) => (prev + 1) % slides.length)
+    }, 5500)
     return () => clearInterval(timer)
-  }, [isAutoPlaying])
+  }, [isAutoPlaying, slides.length])
 
-  const handleMouseEnter = () => setIsAutoPlaying(false)
-  const handleMouseLeave = () => setIsAutoPlaying(true)
+  if (slides.length === 0) {
+    return (
+      <div className="hero-banner hero-banner--skeleton" aria-hidden="true">
+        <div className="hero-banner__skeleton-box" />
+      </div>
+    )
+  }
+
+  const active = slides[currentIndex] || slides[0]
+  const imgUrl = safeImageUrl(active?.images?.[0]?.url)
+  const ratingAvg = Number(active?.ratingAvg || 0)
+  const reviewCount = Number(active?.reviewCount || 0)
+
+  const nextSlide = () => setCurrentIndex((prev) => (prev + 1) % slides.length)
+  const prevSlide = () => setCurrentIndex((prev) => (prev - 1 + slides.length) % slides.length)
 
   return (
-    <div className="main-slider" onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
-      {/* Slides */}
-      {slides.map((slide, index) => (
-        <div key={slide.id} className={`slide ${index === currentIndex ? "active" : ""}`}>
-          {/* Background Image */}
-          <div className="slide-background" style={{ backgroundImage: `url(${slide.image})` }} />
+    <section
+      className="hero-banner"
+      onMouseEnter={() => setIsAutoPlaying(false)}
+      onMouseLeave={() => setIsAutoPlaying(true)}
+      aria-label="Productos destacados"
+    >
+      <div className="hero-banner__inner">
+        <div className="hero-banner__copy">
+          <div className="hero-banner__meta">
+            <span className="hero-banner__badge">
+              {active.category?.name || "Destacado"}
+            </span>
+            {reviewCount > 0 && (
+              <span className="hero-banner__rating">
+                <Star size={13} fill="#f59e0b" color="#f59e0b" />
+                {ratingAvg.toFixed(1)} ({reviewCount})
+              </span>
+            )}
+          </div>
 
-          {/* Gradient Overlay */}
-          <div className={`gradient-overlay ${slide.gradientClass}`} />
+          <h2 className="hero-banner__title">{active.title}</h2>
 
-          {/* Content */}
-          <div className="slide-content">
-            <div className="content-wrapper">
-              {/* Badge */}
-              <div className="slide-badge">
-                <svg className="badge-icon" fill="currentColor" viewBox="0 0 20 20">
-                  <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                </svg>
-                <span>{slide.badge}</span>
-              </div>
+          {active.description?.trim() && (
+            <p className="hero-banner__desc">{active.description.trim()}</p>
+          )}
 
-              {/* Subtitle */}
-              <p className="slide-subtitle">{slide.subtitle}</p>
-
-              {/* Title */}
-              <h1 className="slide-title">{slide.title}</h1>
-
-              {/* Description */}
-              <p className="slide-description">{slide.description}</p>
-
-              {/* CTA Buttons */}
-              {/* <div className="cta-container">
-                <a href={slide.ctaLink} className="cta-primary">
-                  <svg className="cta-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"
-                    />
-                  </svg>
-                  {slide.cta}
-                </a>
-
-                <button className="cta-secondary">
-                  <svg className="cta-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                  </svg>
-                  Más Info
-                </button>
-              </div> */}
-            </div>
+          <div className="hero-banner__actions">
+            <span className="hero-banner__price">
+              S/ {Number(active.price || 0).toFixed(2)}
+            </span>
+            <Link to={`/product/${active.id}`} className="hero-banner__cta">
+              Ver producto
+              <ArrowRight size={15} />
+            </Link>
           </div>
         </div>
-      ))}
 
-      {/* Navigation Buttons */}
-      <button onClick={prevSlide} className="nav-btn nav-btn-left" aria-label="Slide anterior">
-        <svg className="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-        </svg>
-      </button>
-
-      <button onClick={nextSlide} className="nav-btn nav-btn-right" aria-label="Slide siguiente">
-        <svg className="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-        </svg>
-      </button>
-
-      {/* Indicators */}
-      <div className="indicators">
-        {slides.map((_, index) => (
-          <button
-            key={index}
-            onClick={() => goToSlide(index)}
-            className={`indicator ${index === currentIndex ? "active" : ""}`}
-            aria-label={`Ir al slide ${index + 1}`}
-          />
-        ))}
+        <Link to={`/product/${active.id}`} className="hero-banner__media">
+          {imgUrl ? (
+            <img src={imgUrl} alt={active.title} />
+          ) : (
+            <div className="hero-banner__media-empty">Sin imagen</div>
+          )}
+        </Link>
       </div>
 
-      {/* Progress Bar */}
-      <div className="progress-container">
-        <div
-          className="progress-bar"
-          style={{
-            width: `${((currentIndex + 1) / slides.length) * 100}%`,
-          }}
-        />
-      </div>
-    </div>
+      {slides.length > 1 && (
+        <div className="hero-banner__controls">
+          <div className="hero-banner__dots">
+            {slides.map((s, idx) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setCurrentIndex(idx)}
+                className={`hero-banner__dot ${idx === currentIndex ? "active" : ""}`}
+                aria-label={`Ver destacado ${idx + 1}`}
+              />
+            ))}
+          </div>
+
+          <div className="hero-banner__arrows">
+            <button
+              type="button"
+              onClick={prevSlide}
+              className="hero-banner__arrow"
+              aria-label="Anterior"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={nextSlide}
+              className="hero-banner__arrow"
+              aria-label="Siguiente"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
   )
 }
 

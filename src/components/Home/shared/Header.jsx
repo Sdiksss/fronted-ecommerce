@@ -1,13 +1,12 @@
 import React, { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import './styles/Header.css'
-import FilterCategory from '../FilterCategory'
 import useAuthentication from '../../../hooks/useAuthentication'
 
-const Header = ({ inputValue, handleSearchName }) => {
+const Header = ({ inputValue, handleSearchName, clearSearch }) => {
     const location = useLocation()
-    const isHome = location.pathname === '/'
+    const navigate = useNavigate()
 
     const { isLoggedIn, getUserFromStorage, logout } = useAuthentication()
     const logged = isLoggedIn()
@@ -17,23 +16,55 @@ const Header = ({ inputValue, handleSearchName }) => {
     const cartCount = cart?.reduce((acc, item) => acc + (Number(item.quantity) || 1), 0) || 0
 
     const [menuOpen, setMenuOpen] = useState(false)
-
     const closeMenu = () => setMenuOpen(false)
+
+    const onSearchInput = (e) => {
+        handleSearchName(e)
+        if (location.pathname !== '/' && e.target.value.trim()) {
+            navigate('/')
+        }
+    }
+
+    const onSearchSubmit = (e) => {
+        e.preventDefault()
+        if (location.pathname !== '/') {
+            navigate('/')
+        }
+    }
 
     return (
         <header className='header-container'>
             <div className='header-principal'>
                 <h1 className='header__h1'>
-                    <Link to='/' onClick={closeMenu}>store</Link>
+                    <Link
+                        to='/'
+                        onClick={() => {
+                            closeMenu()
+                            if (clearSearch) clearSearch()
+                        }}
+                    >
+                        store
+                    </Link>
                 </h1>
-                <form className='header-search' onSubmit={(e) => e.preventDefault()}>
+
+                <form className='header-search' onSubmit={onSearchSubmit}>
                     <input
                         className='header-search__input'
                         type='text'
-                        placeholder='Buscar productos...'
+                        placeholder='Buscar productos o código...'
                         value={inputValue}
-                        onChange={handleSearchName}
+                        onChange={onSearchInput}
                     />
+                    {inputValue && clearSearch && (
+                        <button
+                            type='button'
+                            className='header-search__clear'
+                            onClick={clearSearch}
+                            aria-label='Limpiar búsqueda'
+                        >
+                            <i className='bx bx-x'></i>
+                        </button>
+                    )}
                     <button type='submit' className='header-search__btn' aria-label='Buscar'>
                         <i className='bx bx-search-alt-2'></i>
                     </button>
@@ -51,7 +82,7 @@ const Header = ({ inputValue, handleSearchName }) => {
                             </Link>
                         </li>
                         <li>
-                            <Link to='/Tracking' onClick={closeMenu}>Tracking</Link>
+                            <Link to='/Tracking' onClick={closeMenu}>Seguimiento</Link>
                         </li>
                         <li>
                             <Link to='/aboutUs' onClick={closeMenu}>Nosotros</Link>
@@ -109,11 +140,6 @@ const Header = ({ inputValue, handleSearchName }) => {
                     </button>
                 </nav>
             </div>
-            {isHome && (
-                <div className='header-secondary'>
-                    <FilterCategory />
-                </div>
-            )}
         </header>
     )
 }

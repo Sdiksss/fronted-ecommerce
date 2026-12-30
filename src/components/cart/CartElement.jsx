@@ -1,6 +1,7 @@
 import React from 'react'
 import { useDispatch } from 'react-redux'
 import { deleteCartThunk, updateCartQuantityThunk } from '../../store/slices/cart.slice'
+import { safeImageUrl } from '../../utils/safeImageUrl'
 import './styles/CartElement.css'
 
 const CartElement = ({ productCart }) => {
@@ -10,7 +11,7 @@ const CartElement = ({ productCart }) => {
     const quantity = Math.max(1, Number(productCart?.quantity) || 1)
     const price = Number(product?.price) || 0
     const subtotal = quantity * price
-    const imageUrl = product?.images?.[0]?.url || ''
+    const imageUrl = safeImageUrl(product?.images?.[0]?.url || '')
 
     const handleDelete = () => {
         dispatch(deleteCartThunk(productCart.id))

@@ -1,47 +1,88 @@
-/* Contenedor principal */
-.specs-container {
-  padding: 16px;
-  border: 1px solid #ddd;
-  border-radius: 8px;
-  background: #fafafa;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-  width: 100%;
+.specs-card {
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 1.5rem;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
 }
 
-/* Título */
-.specs-container h2 {
-  margin-top: 0;
-  margin-bottom: 12px;
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: #333;
+.specs-card__header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
 }
 
-/* Tabla */
-.specs-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.95rem;
+.specs-card__header h2 {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #0f172a;
 }
 
-.specs-table th,
-.specs-table td {
-  border: 1px solid #e0e0e0;
-  padding: 10px 12px;
-  text-align: left;
+.specs-card__header span {
+    font-size: 0.8rem;
+    color: #64748b;
 }
 
-.specs-table th {
-  background-color: #f5f5f5;
-  font-weight: 600;
-  color: #444;
+.specs-grid {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border: 1px solid #f1f5f9;
+    border-radius: 12px;
+    overflow: hidden;
 }
 
-.specs-table tr:nth-child(even) {
-  background-color: #fcfcfc;
+.specs-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid #f1f5f9;
+    background: #ffffff;
 }
 
-.specs-table tr:hover {
-  background-color: #f0f8ff;
+.specs-row:nth-child(odd) {
+    background: #f8fafc;
 }
 
+.specs-row__key {
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: #64748b;
+}
+
+.specs-row__val {
+    margin: 0;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #0f172a;
+    text-align: right;
+    word-break: break-word;
+}
+
+.specs-row__val--mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.82rem;
+    background: #eef2ff;
+    color: #3730a3;
+    padding: 0.15rem 0.5rem;
+    border-radius: 6px;
+}
+
+@media (max-width: 720px) {
+    .specs-card {
+        padding: 1.15rem;
+        border-radius: 14px;
+    }
+
+    .specs-grid {
+        grid-template-columns: 1fr;
+    }
+}

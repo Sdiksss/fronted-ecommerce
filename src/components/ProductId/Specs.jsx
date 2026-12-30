@@ -1,102 +1,75 @@
-import React, { useState, useEffect } from 'react';
-import './styles/Specs.css';
+import React from 'react'
+import './styles/Specs.css'
 
-/**
- * Specs
- * - Si no recibes props o recibes {}, usa datos simulados por defecto.
- */
-
-  
-
-const Specs = ({ specs }) => {
-  const defaultSpecs = {
-    peso: '1.5 kg',
-    dimensiones: '30 x 20 x 10 cm',
-    color: 'Negro',
-    material: 'Aluminio',
-    marca: 'MarcaEjemplo',
-    modelo: 'XE-1000',
-    garantia: '2 años',
-  };
-
-  const finalSpecs =
-    specs && Object.keys(specs).length > 0 ? specs : defaultSpecs;
-
-  const entries = Object.entries(finalSpecs);
-
-  return (
-    <div
-      className="specs-container"
-      style={{ padding: 16, border: '1px solid #ddd', borderRadius: 6 }}
-    >
-      <h2 style={{ marginTop: 0 }}>Especificaciones</h2>
-
-      <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-        <thead>
-          <tr>
-            <th style={{ border: '1px solid #eee', padding: 8, textAlign: 'left' }}>
-              Atributo
-            </th>
-            <th style={{ border: '1px solid #eee', padding: 8, textAlign: 'left' }}>
-              Detalle
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {entries.map(([key, value]) => (
-            <tr key={key}>
-              <td style={{ border: '1px solid #ddd', padding: '8px' }}>
-                {formatKey(key)}
-              </td>
-              <td style={{ border: '1px solid #ddd', padding: '8px' }}>
-                {typeof value === 'object' && value !== null
-                  ? JSON.stringify(value)
-                  : value ?? '—'}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-};
+const SPEC_LABELS = {
+  brand: 'Marca',
+  model: 'Modelo',
+  color: 'Color',
+  material: 'Material',
+  dimensions: 'Dimensiones',
+  weight: 'Peso',
+  warranty: 'Garantía',
+}
 
 const formatKey = (key) => {
-  const withSpaces = key.replace(/_/g, ' ');
-  return withSpaces.replace(/\b\w/g, (c) => c.toUpperCase());
-};
+  if (SPEC_LABELS[key]) return SPEC_LABELS[key]
+  return key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+}
 
-/**
- * ProductPage - demo de uso
- * - Simula cargar specs después de 1.2s.
- */
-export default function ProductPage() {
-  const [specs, setSpecs] = useState(null);
-  const [loading, setLoading] = useState(true);
+const Specs = ({ product }) => {
+  if (!product) return null
 
-  const exampleSpecs = {
-    peso: '1.5 kg',
-    dimensiones: '30 x 20 x 10 cm',
-    color: 'Negro',
-    material: 'Aluminio',
-    marca: 'Marca',
-    modelo: 'XE-1000'
-  };
+  const rows = []
 
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setSpecs(exampleSpecs); 
-      setLoading(false);
-    }, 1200);
+  if (product.category?.name) {
+    rows.push({ label: 'Categoría', value: product.category.name })
+  }
 
-    return () => clearTimeout(t);
-  }, []);
+  if (product.barcode) {
+    rows.push({ label: 'Código de barras', value: product.barcode, mono: true })
+  }
+
+  if (product.specs && typeof product.specs === 'object') {
+    Object.entries(product.specs).forEach(([key, val]) => {
+      if (val !== null && val !== undefined && String(val).trim() !== '') {
+        rows.push({ label: formatKey(key), value: String(val).trim() })
+      }
+    })
+  }
+
+  rows.push({
+    label: 'Stock disponible',
+    value:
+      Number(product.stock ?? 0) > 0
+        ? `${product.stock} ${Number(product.stock) === 1 ? 'unidad' : 'unidades'}`
+        : 'Agotado',
+  })
+
+  rows.push({
+    label: 'Código interno',
+    value: `PROD-${String(product.id).padStart(4, '0')}`,
+    mono: true,
+  })
 
   return (
-    <div
-      style={{  margin: '24px auto', fontFamily: 'Arial, sans-serif' }}
-    >
-      {loading ? <p>Cargando especificaciones...</p> : <Specs specs={specs} />}
-    </div>
-  );
+    <section className='specs-card'>
+      <div className='specs-card__header'>
+        <h2>Ficha técnica</h2>
+        <span>Información verificada del catálogo</span>
+      </div>
+
+      <dl className='specs-grid'>
+        {rows.map((row) => (
+          <div key={row.label} className='specs-row'>
+            <dt className='specs-row__key'>{row.label}</dt>
+            <dd className={`specs-row__val ${row.mono ? 'specs-row__val--mono' : ''}`}>
+              {row.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
 }
+
+export default Specs

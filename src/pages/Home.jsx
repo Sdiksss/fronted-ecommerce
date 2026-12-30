@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
+import { useSearchParams } from 'react-router-dom'
 import axios from 'axios'
 import CardProduct from '../components/Home/CardProduct'
 import './styles/Home.css'
@@ -11,11 +12,12 @@ import { getAllProductsThunk } from '../store/slices/products.slice'
 
 const Home = ({ inputValue }) => {
     const dispatch = useDispatch()
+    const [searchParams, setSearchParams] = useSearchParams()
     const productsGlobal = useSelector((states) => states.productsGlobal)
 
     const [isMenuOpen, setIsMenuOpen] = useState(false)
     const [categories, setCategories] = useState([])
-    const [activeCat, setActiveCat] = useState('all')
+    const [activeCat, setActiveCat] = useState(() => searchParams.get('categoryId') || 'all')
     const [sortBy, setSortBy] = useState('default')
     const [PriceMinMax, setPriceMinMax] = useState({ min: 0, max: Infinity })
 
@@ -35,12 +37,24 @@ const Home = ({ inputValue }) => {
             .catch(() => {})
     }, [])
 
-    const handleSelectCategory = (catId) => {
-        setActiveCat(catId)
-        if (catId === 'all') {
-            dispatch(getAllProductsThunk())
+    useEffect(() => {
+        const paramCat = searchParams.get('categoryId')
+        if (paramCat) {
+            setActiveCat(paramCat)
+            dispatch(getAllProductsThunk(`${baseUrl}/products?categoryId=${paramCat}`))
         } else {
-            dispatch(getAllProductsThunk(`${baseUrl}/products?categoryId=${catId}`))
+            setActiveCat('all')
+            dispatch(getAllProductsThunk())
+        }
+    }, [searchParams, dispatch])
+
+    const handleSelectCategory = (catId) => {
+        const nextCat = catId ? String(catId) : 'all'
+        setActiveCat(nextCat)
+        if (nextCat === 'all') {
+            setSearchParams({})
+        } else {
+            setSearchParams({ categoryId: nextCat })
         }
     }
 
@@ -48,11 +62,16 @@ const Home = ({ inputValue }) => {
         setIsMenuOpen((prev) => !prev)
     }
 
+    const searchQuery = (inputValue || '').trim().toLowerCase()
+
     const filteredProducts = useMemo(() => {
         const list = (productsGlobal?.results || [])
-            .filter((prod) =>
-                prod.title?.toLowerCase().includes((inputValue || '').toLowerCase()) ||
-                (prod.barcode || '').toLowerCase().includes((inputValue || '').toLowerCase())
+            .filter(
+                (prod) =>
+                    !searchQuery ||
+                    prod.title?.toLowerCase().includes(searchQuery) ||
+                    (prod.description || '').toLowerCase().includes(searchQuery) ||
+                    (prod.barcode || '').toLowerCase().includes(searchQuery)
             )
             .filter((prod) => PriceMinMax.min <= prod.price && prod.price <= PriceMinMax.max)
 
@@ -60,11 +79,11 @@ const Home = ({ inputValue }) => {
         if (sortBy === 'price-desc') return [...list].sort((a, b) => b.price - a.price)
         if (sortBy === 'rating') return [...list].sort((a, b) => (b.ratingAvg || 0) - (a.ratingAvg || 0))
         return list
-    }, [productsGlobal, inputValue, PriceMinMax, sortBy])
+    }, [productsGlobal, searchQuery, PriceMinMax, sortBy])
 
     return (
         <div className='homePage'>
-            <MainSlider />
+            {!searchQuery && <MainSlider />}
 
             {/* Barra de categorías rápidas + ordenamiento + botón filtros móvil */}
             <div className='home-toolbar'>
@@ -110,6 +129,14 @@ const Home = ({ inputValue }) => {
                 </div>
             </div>
 
+            {searchQuery && (
+                <p className='home-search-meta'>
+                    Mostrando {filteredProducts.length}{' '}
+                    {filteredProducts.length === 1 ? 'resultado' : 'resultados'} para{' '}
+                    <strong>“{inputValue.trim()}”</strong>
+                </p>
+            )}
+
             {isMenuOpen && (
                 <div className='filters-backdrop' onClick={handleMenuFilter} />
             )}
@@ -128,11 +155,18 @@ const Home = ({ inputValue }) => {
                         </button>
                     </div>
                     <FilterPrice
-                        handleMenuFilter={handleMenuFilter}
+                        handleMenuFilter={() => setIsMenuOpen(false)}
                         setPrice={setPriceMinMax}
                         PriceMinMax={PriceMinMax}
                     />
-                    <FilterCategory />
+                    <FilterCategory
+                        categories={categories}
+                        activeCat={activeCat}
+                        onSelectCategory={(id) => {
+                            handleSelectCategory(id)
+                            setIsMenuOpen(false)
+                        }}
+                    />
                 </aside>
 
                 <div className='products__container'>

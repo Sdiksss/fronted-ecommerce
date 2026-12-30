@@ -3,6 +3,7 @@ import './styles/CardProduct.css'
 import { useNavigate } from 'react-router-dom'
 import { postCartThunk } from '../../store/slices/cart.slice'
 import { useDispatch } from 'react-redux'
+import { safeImageUrl } from '../../utils/safeImageUrl'
 
 const CardProduct = ({ product }) => {
     const navigate = useNavigate()
@@ -13,6 +14,8 @@ const CardProduct = ({ product }) => {
     const reviewCount = Number(product.reviewCount) || 0
     const stock = Number(product.stock ?? 0)
     const outOfStock = stock <= 0
+    const img1 = safeImageUrl(product.images?.[0]?.url)
+    const img2 = safeImageUrl(product.images?.[1]?.url || product.images?.[0]?.url)
 
     const handleSelectProduct = () => {
         navigate(`/product/${product.id}`)
@@ -34,16 +37,24 @@ const CardProduct = ({ product }) => {
                 ) : stock <= 5 ? (
                     <span className='product__tag product__tag--low'>Quedan {stock}</span>
                 ) : null}
-                <img
-                    className='product__img product__img1'
-                    src={product.images?.[0]?.url}
-                    alt={product.title}
-                />
-                <img
-                    className='product__img product__img2'
-                    src={product.images?.[1]?.url || product.images?.[0]?.url}
-                    alt={product.title}
-                />
+                {img1 ? (
+                    <>
+                        <img
+                            className='product__img product__img1'
+                            src={img1}
+                            alt={product.title}
+                            loading='lazy'
+                        />
+                        <img
+                            className='product__img product__img2'
+                            src={img2}
+                            alt={product.title}
+                            loading='lazy'
+                        />
+                    </>
+                ) : (
+                    <span className='product_rating-new'>Sin imagen</span>
+                )}
             </header>
 
             <section className='product__section'>

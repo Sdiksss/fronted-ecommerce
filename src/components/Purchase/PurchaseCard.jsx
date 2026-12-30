@@ -1,6 +1,7 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { Calendar, CreditCard, Truck } from 'lucide-react'
+import { safeImageUrl } from '../../utils/safeImageUrl'
 import './styles/PurchaseCard.css'
 
 const STAGE_LABELS = {
@@ -13,7 +14,7 @@ const STAGE_LABELS = {
 
 const PurchaseCard = ({ prod }) => {
     const product = prod?.product || {}
-    const imageUrl = product?.images?.[0]?.url || ''
+    const imageUrl = safeImageUrl(product?.images?.[0]?.url || '')
     const unitPrice = Number(product?.price) || 0
     const qty = Number(prod?.quantity) || 1
     const total = Number(prod?.totalPrice ?? qty * unitPrice)

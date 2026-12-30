@@ -16,6 +16,7 @@ import {
 import { baseUrl } from '../services/constants';
 import getConfigAuth from '../utils/getConfigAuth';
 import useAuthentication from '../hooks/useAuthentication';
+import { safeImageUrl } from '../utils/safeImageUrl';
 import './styles/Tracking.css';
 
 const DELIVERY_STEPS = [
@@ -196,7 +197,7 @@ export default function Tracking() {
           <div className="trk-orders-scroll">
             {myOrders.map((ord) => {
               const firstProd = ord.items[0]?.product;
-              const img = firstProd?.images?.[0]?.url;
+              const img = safeImageUrl(firstProd?.images?.[0]?.url);
               const cancelled = ord.status === 'cancelled';
               const stage = cancelled ? 0 : (Number(ord.deliveryStage) || 1);
               const active = selectedOrder?.orderCode === ord.orderCode;
@@ -244,7 +245,7 @@ export default function Tracking() {
           <div className="trk-detail__hero">
             <div className="trk-detail__products">
               {selectedOrder.items?.map((item) => {
-                const img = item.product?.images?.[0]?.url;
+                const img = safeImageUrl(item.product?.images?.[0]?.url);
                 return (
                   <div key={item.id} className="trk-prod-row">
                     <Link

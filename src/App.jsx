@@ -39,8 +39,10 @@ function App() {
   const [inputValue, setInputValue] = useState('')
 
   const handleSearchName = (e) => {
-    setInputValue(e.target.value.toLowerCase())
+    setInputValue(e.target.value)
   }
+
+  const clearSearch = () => setInputValue('')
 
   const location = useLocation()
   const noHeaderRoutes = ['/login', '/register', '/auth/github/callback']
@@ -52,6 +54,7 @@ function App() {
         <Header
           inputValue={inputValue}
           handleSearchName={handleSearchName}
+          clearSearch={clearSearch}
         />
       )}
 
