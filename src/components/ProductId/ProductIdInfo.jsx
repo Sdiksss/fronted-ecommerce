@@ -40,11 +40,29 @@ const ProductIdInfo = ({ product }) => {
                     <span> &mdash; {product?.stock} unidades</span>
                 </div>
                 <div className='productId-rating'>
-                    <i className='bx bxs-star'></i>
-                    <i className='bx bxs-star'></i>
-                    <i className='bx bxs-star'></i>
-                    <i className='bx bxs-star'></i>
-                    <i className='bx bxs-star-half'></i> <span>4.5</span>
+                    {Number(product?.reviewCount) > 0 ? (
+                        <>
+                            {[1, 2, 3, 4, 5].map((star) => (
+                                <i
+                                    key={star}
+                                    className={
+                                        Number(product?.ratingAvg) >= star
+                                            ? 'bx bxs-star'
+                                            : Number(product?.ratingAvg) >= star - 0.5
+                                              ? 'bx bxs-star-half'
+                                              : 'bx bx-star'
+                                    }
+                                ></i>
+                            ))}
+                            <span>
+                                {' '}
+                                {Number(product?.ratingAvg).toFixed(1)} ({product?.reviewCount}{' '}
+                                {product?.reviewCount === 1 ? 'opinión' : 'opiniones'})
+                            </span>
+                        </>
+                    ) : (
+                        <span>Sin valoraciones aún</span>
+                    )}
                 </div>
                 <div className='productId-buyItem'>
                     <div className='productId-quantity'>

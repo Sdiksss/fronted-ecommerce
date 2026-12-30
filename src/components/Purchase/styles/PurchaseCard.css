@@ -59,6 +59,11 @@
     color: #1d4ed8;
 }
 
+.purchase-badge--cancelled {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
 .purchase-card__body {
     display: flex;
     align-items: center;

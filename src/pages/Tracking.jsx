@@ -9,7 +9,9 @@ import {
   Package,
   Search,
   ShieldCheck,
-  Truck
+  Star,
+  Truck,
+  XCircle
 } from 'lucide-react';
 import { baseUrl } from '../services/constants';
 import getConfigAuth from '../utils/getConfigAuth';
@@ -17,37 +19,21 @@ import useAuthentication from '../hooks/useAuthentication';
 import './styles/Tracking.css';
 
 const DELIVERY_STEPS = [
-  {
-    stage: 1,
-    title: 'Pedido registrado',
-    desc: 'Tu orden fue guardada en el sistema y el stock quedó reservado.',
-    icon: Package
-  },
-  {
-    stage: 2,
-    title: 'Pago verificado',
-    desc: 'El equipo confirmó tu pago (Yape, Plin, transferencia o tarjeta).',
-    icon: ShieldCheck
-  },
-  {
-    stage: 3,
-    title: 'Preparando envío',
-    desc: 'Estamos empacando y validando tus productos en almacén.',
-    icon: Clock
-  },
-  {
-    stage: 4,
-    title: 'En camino',
-    desc: 'Tu paquete salió a ruta hacia la dirección indicada.',
-    icon: Truck
-  },
-  {
-    stage: 5,
-    title: 'Entregado',
-    desc: 'Pedido entregado correctamente al destinatario.',
-    icon: CheckCircle2
-  }
+  { stage: 1, short: 'Registrado', title: 'Pedido registrado', icon: Package },
+  { stage: 2, short: 'Aprobado', title: 'Pago verificado', icon: ShieldCheck },
+  { stage: 3, short: 'Preparando', title: 'Preparando envío', icon: Clock },
+  { stage: 4, short: 'En camino', title: 'En camino', icon: Truck },
+  { stage: 5, short: 'Entregado', title: 'Entregado', icon: CheckCircle2 }
 ];
+
+const STAGE_STATUS_TEXT = {
+  0: 'Pedido cancelado',
+  1: 'Esperando verificación de pago',
+  2: 'Pago aprobado · En cola de almacén',
+  3: 'Empacando tu pedido',
+  4: 'En ruta hacia tu dirección',
+  5: 'Entregado con éxito'
+};
 
 export default function Tracking() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -56,7 +42,8 @@ export default function Tracking() {
 
   const initialCode = searchParams.get('code') || '';
   const [queryCode, setQueryCode] = useState(initialCode);
-  const [order, setOrder] = useState(null);
+  const [showLookup, setShowLookup] = useState(!logged || Boolean(initialCode));
+  const [selectedOrder, setSelectedOrder] = useState(null);
   const [myOrders, setMyOrders] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -70,9 +57,9 @@ export default function Tracking() {
       const res = await axios.get(
         `${baseUrl}/tracking/${encodeURIComponent(clean)}`
       );
-      setOrder(res.data);
+      setSelectedOrder(res.data);
     } catch (err) {
-      setOrder(null);
+      setSelectedOrder(null);
       setError(
         err?.response?.data?.message ||
           `No encontramos un pedido con el código "${clean}".`
@@ -82,44 +69,68 @@ export default function Tracking() {
     }
   };
 
-  // Cargar pedidos reales del usuario autenticado
   useEffect(() => {
     if (!logged) return;
+    setLoading(true);
     axios
       .get(`${baseUrl}/purchaseItems`, getConfigAuth())
       .then((res) => {
         const rows = Array.isArray(res.data) ? res.data : [];
-        // Agrupar por orderCode
-        const seen = new Map();
+        const grouped = new Map();
         for (const r of rows) {
           const code = r.orderCode || `ORD-${String(r.id).padStart(6, '0')}`;
-          if (!seen.has(code)) {
-            seen.set(code, {
+          if (!grouped.has(code)) {
+            grouped.set(code, {
               orderCode: code,
+              status: r.status || 'pending',
+              paymentMethod: r.paymentMethod || 'Yape',
+              paymentStatus: r.paymentStatus || 'pending_verification',
+              paymentReference: r.paymentReference || null,
+              shippingAddress: r.shippingAddress || 'Recojo en tienda / Por coordinar',
+              deliveryStage: r.status === 'cancelled' ? 0 : (Number(r.deliveryStage) || 1),
               createdAt: r.createdAt,
-              deliveryStage: r.deliveryStage || 1,
-              paymentStatus: r.paymentStatus || 'pending_verification'
+              totalAmount: 0,
+              totalItems: 0,
+              items: []
             });
           }
+          const ord = grouped.get(code);
+          ord.totalAmount += Number(r.totalPrice) || 0;
+          ord.totalItems += Number(r.quantity) || 1;
+          ord.items.push({
+            id: r.id,
+            quantity: Number(r.quantity) || 1,
+            totalPrice: Number(r.totalPrice) || 0,
+            product: r.product
+          });
         }
-        const list = Array.from(seen.values());
+        const list = Array.from(grouped.values());
         setMyOrders(list);
-        if (!initialCode && list.length > 0) {
-          setQueryCode(list[0].orderCode);
-          fetchOrderByCode(list[0].orderCode);
+
+        if (initialCode) {
+          const match = list.find(
+            (o) => o.orderCode.toUpperCase() === initialCode.toUpperCase()
+          );
+          if (match) {
+            setSelectedOrder(match);
+          } else {
+            fetchOrderByCode(initialCode);
+          }
+        } else if (list.length > 0) {
+          setSelectedOrder(list[0]);
         }
       })
       .catch(() => {
-        /* ignorar si expiró token */
-      });
+        /* ignorar si expiró sesión */
+      })
+      .finally(() => setLoading(false));
   }, [logged]);
 
   useEffect(() => {
-    if (initialCode) {
-      setQueryCode(initialCode);
+    if (initialCode && !logged) {
       fetchOrderByCode(initialCode);
     }
-  }, [initialCode]);
+  }, [initialCode, logged]);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -129,168 +140,253 @@ export default function Tracking() {
     fetchOrderByCode(clean);
   };
 
-  const selectOrder = (code) => {
-    setQueryCode(code);
-    setSearchParams({ code });
-    fetchOrderByCode(code);
+  const handlePickOrder = (ord) => {
+    setSelectedOrder(ord);
+    setError('');
+    setSearchParams({ code: ord.orderCode });
   };
 
-  const currentStage = Number(order?.deliveryStage) || 1;
-  const isPaid = order?.paymentStatus === 'paid' || order?.status === 'completed';
+  const isCancelled = selectedOrder?.status === 'cancelled';
+  const currentStage = isCancelled ? 0 : (Number(selectedOrder?.deliveryStage) || 1);
+  const isPaid =
+    selectedOrder?.paymentStatus === 'paid' || selectedOrder?.status === 'completed';
+  const progressPercent = isCancelled
+    ? 0
+    : Math.min(100, Math.max(10, ((currentStage - 1) / 4) * 100));
 
   return (
-    <div className="tracking-wrap">
-      <header className="tracking-hero">
-        <span className="tracking-eyebrow">Seguimiento en tiempo real</span>
-        <h1>Rastrea tu pedido</h1>
-        <p>
-          Consulta el estado real de tu compra y verificación de pago sincronizado directamente
-          con el almacén y el panel de la tienda.
-        </p>
-
-        <form className="tracking-search" onSubmit={handleSearch}>
-          <div className="tracking-search__input">
-            <Search size={17} />
-            <input
-              type="text"
-              placeholder="Ej. ORD-000012 o ORD-20261230-4821"
-              value={queryCode}
-              onChange={(e) => setQueryCode(e.target.value)}
-            />
-          </div>
-          <button type="submit" disabled={loading}>
-            {loading ? 'Buscando...' : 'Rastrear'}
-          </button>
-        </form>
-
-        {logged && myOrders.length > 0 && (
-          <div className="tracking-chips">
-            <span>Tus pedidos recientes:</span>
-            <div className="tracking-chips__list">
-              {myOrders.slice(0, 6).map((o) => (
-                <button
-                  key={o.orderCode}
-                  type="button"
-                  className={`tracking-chip ${order?.orderCode === o.orderCode ? 'tracking-chip--active' : ''}`}
-                  onClick={() => selectOrder(o.orderCode)}
-                >
-                  {o.orderCode}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+    <div className="trk-page">
+      {/* Encabezado limpio y compacto */}
+      <header className="trk-top">
+        <div>
+          <h1>Seguimiento de tus pedidos</h1>
+          <p>Visualiza en tiempo real dónde está tu compra y cuándo llega.</p>
+        </div>
+        <button
+          type="button"
+          className="trk-lookup-toggle"
+          onClick={() => setShowLookup((v) => !v)}
+        >
+          <Search size={15} />
+          {showLookup ? 'Ocultar buscador' : 'Buscar por código'}
+        </button>
       </header>
 
-      {error && <div className="tracking-error">{error}</div>}
+      {showLookup && (
+        <form className="trk-searchbar" onSubmit={handleSearch}>
+          <Search size={16} />
+          <input
+            type="text"
+            placeholder="Ingresa un código de orden (ej. ORD-000003)"
+            value={queryCode}
+            onChange={(e) => setQueryCode(e.target.value)}
+          />
+          <button type="submit" disabled={loading}>
+            {loading ? 'Buscando...' : 'Buscar'}
+          </button>
+        </form>
+      )}
 
-      {order ? (
-        <div className="tracking-content">
-          <section className="tracking-card">
-            <div className="tracking-card__head">
-              <div>
-                <span className="tracking-label">Código de orden</span>
-                <h2>{order.orderCode}</h2>
-              </div>
-              <div className="tracking-status-group">
-                <span className={`tracking-pill ${isPaid ? 'tracking-pill--green' : 'tracking-pill--amber'}`}>
-                  {isPaid ? 'Pago verificado' : 'Pago pendiente de verificación'}
-                </span>
-                <span className="tracking-pill tracking-pill--blue">
-                  Etapa {currentStage} de 5
-                </span>
-              </div>
-            </div>
+      {error && <div className="trk-error">{error}</div>}
 
-            <div className="tracking-meta-grid">
-              <div className="tracking-meta-item">
-                <CreditCard size={16} />
-                <div>
-                  <span>Método de pago</span>
-                  <strong>
-                    {order.paymentMethod}
-                    {order.paymentReference ? ` · Ref: ${order.paymentReference}` : ''}
-                  </strong>
-                </div>
-              </div>
-              <div className="tracking-meta-item">
-                <MapPin size={16} />
-                <div>
-                  <span>Entrega</span>
-                  <strong>{order.shippingAddress || 'Recojo en tienda / Por coordinar'}</strong>
-                </div>
-              </div>
-              <div className="tracking-meta-item">
-                <Package size={16} />
-                <div>
-                  <span>Total del pedido</span>
-                  <strong>
-                    S/ {Number(order.totalAmount || 0).toFixed(2)} ({order.totalItems}{' '}
-                    {order.totalItems === 1 ? 'artículo' : 'artículos'})
-                  </strong>
-                </div>
-              </div>
-            </div>
-
-            <ol className="tracking-timeline">
-              {DELIVERY_STEPS.map((step) => {
-                const Icon = step.icon;
-                const done = currentStage >= step.stage;
-                const active = currentStage === step.stage;
-                return (
-                  <li
-                    key={step.stage}
-                    className={`tracking-step ${done ? 'tracking-step--done' : ''} ${active ? 'tracking-step--active' : ''}`}
-                  >
-                    <span className="tracking-step__icon">
-                      <Icon size={16} />
-                    </span>
-                    <div>
-                      <strong>{step.title}</strong>
-                      <p>{step.desc}</p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
-
-          <section className="tracking-card">
-            <h3 className="tracking-section-title">Productos en este pedido</h3>
-            <div className="tracking-items">
-              {order.items?.map((item) => (
-                <div key={item.id} className="tracking-item">
-                  <div className="tracking-item__img">
-                    {item.product?.images?.[0]?.url ? (
-                      <img src={item.product.images[0].url} alt={item.product?.title} />
+      {/* Tarjetas visuales de pedidos con foto del producto (estilo Mercado Libre / Amazon) */}
+      {logged && myOrders.length > 0 && (
+        <section className="trk-orders-strip">
+          <span className="trk-section-label">Tus pedidos ({myOrders.length})</span>
+          <div className="trk-orders-scroll">
+            {myOrders.map((ord) => {
+              const firstProd = ord.items[0]?.product;
+              const img = firstProd?.images?.[0]?.url;
+              const cancelled = ord.status === 'cancelled';
+              const stage = cancelled ? 0 : (Number(ord.deliveryStage) || 1);
+              const active = selectedOrder?.orderCode === ord.orderCode;
+              return (
+                <button
+                  key={ord.orderCode}
+                  type="button"
+                  className={`trk-mini-card ${active ? 'trk-mini-card--active' : ''} ${cancelled ? 'trk-mini-card--cancelled' : ''}`}
+                  onClick={() => handlePickOrder(ord)}
+                >
+                  <div className="trk-mini-card__thumb">
+                    {img ? (
+                      <img src={img} alt={firstProd?.title || 'Producto'} />
                     ) : (
-                      <span>📦</span>
+                      <Package size={22} />
                     )}
                   </div>
-                  <div className="tracking-item__info">
-                    <strong>{item.product?.title || 'Producto'}</strong>
-                    <span>
-                      Cantidad: {item.quantity} · S/ {Number(item.totalPrice).toFixed(2)}
+                  <div className="trk-mini-card__body">
+                    <strong>{firstProd?.title || ord.orderCode}</strong>
+                    <span className="trk-mini-card__sub">
+                      {ord.totalItems} {ord.totalItems === 1 ? 'ud' : 'uds'} · S/{' '}
+                      {Number(ord.totalAmount).toFixed(2)}
                     </span>
+                    <div className="trk-mini-card__bar">
+                      <span
+                        className={cancelled ? 'is-cancelled' : ''}
+                        style={{ width: cancelled ? '100%' : `${(stage / 5) * 100}%` }}
+                      />
+                    </div>
+                    <small className={cancelled ? 'trk-text-red' : ''}>
+                      {STAGE_STATUS_TEXT[stage] || 'En proceso'}
+                    </small>
                   </div>
-                </div>
-              ))}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Detalle visual del pedido seleccionado */}
+      {selectedOrder ? (
+        <section className="trk-detail">
+          {/* Hero del producto arriba del tracker */}
+          <div className="trk-detail__hero">
+            <div className="trk-detail__products">
+              {selectedOrder.items?.map((item) => {
+                const img = item.product?.images?.[0]?.url;
+                return (
+                  <div key={item.id} className="trk-prod-row">
+                    <Link
+                      to={item.product?.id ? `/product/${item.product.id}` : '/'}
+                      className="trk-prod-row__img"
+                    >
+                      {img ? (
+                        <img src={img} alt={item.product?.title || 'Producto'} />
+                      ) : (
+                        <Package size={26} />
+                      )}
+                    </Link>
+                    <div className="trk-prod-row__info">
+                      <Link
+                        to={item.product?.id ? `/product/${item.product.id}` : '/'}
+                        className="trk-prod-row__title"
+                      >
+                        {item.product?.title || 'Producto'}
+                      </Link>
+                      <span>
+                        {item.quantity} {item.quantity === 1 ? 'unidad' : 'unidades'} ·{' '}
+                        <strong>S/ {Number(item.totalPrice).toFixed(2)}</strong>
+                      </span>
+                      {!isCancelled && item.product?.id && (
+                        <Link
+                          to={`/product/${item.product.id}`}
+                          className="trk-rate-link"
+                        >
+                          <Star size={13} /> Calificar producto
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          </section>
-        </div>
+
+            <div className="trk-detail__status-box">
+              <span className="trk-order-code">{selectedOrder.orderCode}</span>
+              <h2 className={isCancelled ? 'trk-text-red' : ''}>
+                {STAGE_STATUS_TEXT[currentStage]}
+              </h2>
+              <div className="trk-pills">
+                {isCancelled ? (
+                  <span className="trk-pill trk-pill--red">
+                    <XCircle size={13} /> Cancelado
+                  </span>
+                ) : (
+                  <span
+                    className={`trk-pill ${isPaid ? 'trk-pill--green' : 'trk-pill--amber'}`}
+                  >
+                    {isPaid ? 'Pago aprobado' : 'Pago por verificar'}
+                  </span>
+                )}
+                <span className="trk-pill trk-pill--slate">
+                  <CreditCard size={13} /> {selectedOrder.paymentMethod}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Barra visual de progreso de 5 etapas */}
+          {isCancelled ? (
+            <div className="trk-cancelled-banner">
+              <XCircle size={22} />
+              <div>
+                <strong>Este pedido fue cancelado</strong>
+                <p>
+                  El stock fue liberado automáticamente. Si tienes alguna consulta, contáctanos
+                  indicando el código {selectedOrder.orderCode}.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="trk-stepper">
+              <div className="trk-stepper__track">
+                <div
+                  className="trk-stepper__fill"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+              <div className="trk-stepper__nodes">
+                {DELIVERY_STEPS.map((step) => {
+                  const Icon = step.icon;
+                  const done = currentStage > step.stage;
+                  const active = currentStage === step.stage;
+                  return (
+                    <div
+                      key={step.stage}
+                      className={`trk-node ${done ? 'trk-node--done' : ''} ${active ? 'trk-node--active' : ''}`}
+                    >
+                      <span className="trk-node__dot">
+                        <Icon size={16} />
+                      </span>
+                      <strong>{step.short}</strong>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Metadatos de entrega y resumen */}
+          <div className="trk-meta">
+            <div className="trk-meta__item">
+              <MapPin size={16} />
+              <div>
+                <span>Dirección / Entrega</span>
+                <strong>
+                  {selectedOrder.shippingAddress || 'Recojo en tienda / Por coordinar'}
+                </strong>
+              </div>
+            </div>
+            <div className="trk-meta__item">
+              <CreditCard size={16} />
+              <div>
+                <span>Total pagado</span>
+                <strong>
+                  S/ {Number(selectedOrder.totalAmount || 0).toFixed(2)} (
+                  {selectedOrder.paymentMethod})
+                </strong>
+              </div>
+            </div>
+          </div>
+        </section>
       ) : (
         !loading &&
         !error && (
-          <div className="tracking-empty">
-            <Truck size={40} />
-            <h3>Ingresa tu código de pedido</h3>
+          <div className="trk-empty">
+            <Truck size={42} />
+            <h3>Aún no tienes pedidos en seguimiento</h3>
             <p>
-              Cuando compras en la tienda te entregamos un código (como <code>ORD-000012</code>)
-              para seguir cada etapa desde el pago hasta la entrega.
+              Cuando realices una compra podrás ver aquí en tiempo real cada etapa desde la
+              aprobación del pago hasta la entrega.
             </p>
-            {!logged && (
-              <Link to="/login" className="tracking-login-btn">
-                Inicia sesión para ver tus pedidos automáticamente
+            {!logged ? (
+              <Link to="/login" className="trk-primary-btn">
+                Inicia sesión para ver tus pedidos
+              </Link>
+            ) : (
+              <Link to="/" className="trk-primary-btn">
+                Explorar productos
               </Link>
             )}
           </div>

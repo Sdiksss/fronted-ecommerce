@@ -138,3 +138,30 @@
     background-color: #334155;
     transform: scale(1.06);
 }
+
+.product__tag {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 2;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.2rem 0.5rem;
+    border-radius: 999px;
+}
+
+.product__tag--low {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.product__tag--out {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.product_rating-new {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #64748b;
+}

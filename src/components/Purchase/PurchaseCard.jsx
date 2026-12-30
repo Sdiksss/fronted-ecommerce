@@ -19,8 +19,11 @@ const PurchaseCard = ({ prod }) => {
     const total = Number(prod?.totalPrice ?? qty * unitPrice)
     const orderCode = prod?.orderCode || `ORD-${String(prod?.id || 0).padStart(6, '0')}`
     const paymentMethod = prod?.paymentMethod || 'Yape'
+    const isCancelled = prod?.status === 'cancelled'
     const isPaid = prod?.paymentStatus === 'paid' || prod?.status === 'completed'
-    const stageLabel = STAGE_LABELS[Number(prod?.deliveryStage) || 1] || 'Pedido registrado'
+    const stageLabel = isCancelled
+        ? 'Cancelado'
+        : STAGE_LABELS[Number(prod?.deliveryStage) || 1] || 'Pedido registrado'
 
     const dateText = prod?.createdAt
         ? new Date(prod.createdAt).toLocaleDateString('es-PE', {
@@ -35,10 +38,16 @@ const PurchaseCard = ({ prod }) => {
             <div className='purchase-card__top'>
                 <span className='purchase-card__code'>{orderCode}</span>
                 <div className='purchase-card__badges'>
-                    <span className={`purchase-badge ${isPaid ? 'purchase-badge--paid' : 'purchase-badge--pending'}`}>
-                        {isPaid ? 'Pago verificado' : 'Pago por verificar'}
-                    </span>
-                    <span className='purchase-badge purchase-badge--stage'>{stageLabel}</span>
+                    {isCancelled ? (
+                        <span className='purchase-badge purchase-badge--cancelled'>Cancelado</span>
+                    ) : (
+                        <>
+                            <span className={`purchase-badge ${isPaid ? 'purchase-badge--paid' : 'purchase-badge--pending'}`}>
+                                {isPaid ? 'Pago aprobado' : 'Pago por verificar'}
+                            </span>
+                            <span className='purchase-badge purchase-badge--stage'>{stageLabel}</span>
+                        </>
+                    )}
                 </div>
             </div>
 
@@ -78,12 +87,23 @@ const PurchaseCard = ({ prod }) => {
                 <span className='purchase-card__address'>
                     {prod?.shippingAddress || 'Recojo en tienda / Por coordinar'}
                 </span>
-                <Link
-                    to={`/Tracking?code=${encodeURIComponent(orderCode)}`}
-                    className='purchase-card__track'
-                >
-                    <Truck size={14} /> Seguir pedido
-                </Link>
+                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                    {!isCancelled && product?.id && (
+                        <Link
+                            to={`/product/${product.id}`}
+                            className='purchase-card__track'
+                            style={{ background: '#fef3c7', color: '#92400e' }}
+                        >
+                            ★ Calificar
+                        </Link>
+                    )}
+                    <Link
+                        to={`/Tracking?code=${encodeURIComponent(orderCode)}`}
+                        className='purchase-card__track'
+                    >
+                        <Truck size={14} /> Seguir pedido
+                    </Link>
+                </div>
             </div>
         </article>
     )
